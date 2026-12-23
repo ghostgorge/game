@@ -9,6 +9,7 @@ const UP = new THREE.Vector3(0, 1, 0)
 export class Effects {
   group = new THREE.Group()
   private rain: THREE.LineSegments<THREE.BufferGeometry, THREE.ShaderMaterial>
+  quiet = false // 结局镜头里收起炊烟
   private fires = new Map<number, { g: THREE.Group; light: THREE.PointLight; flames: THREE.Mesh[] }>()
   private smoke: THREE.InstancedMesh; private smokeP: { x: number; y: number; z: number; t: number; life: number; s: number }[] = []; private smokeT = 0
   private sparks: THREE.Points; private sparkV: number[] = []
@@ -95,11 +96,11 @@ export class Effects {
         a.needsUpdate = true
       }
       this.smokeT -= dt
-      if (on && this.smokeT < 0) { this.smokeT = 0.32; this.puff(b.x, f.g.position.y + 1.1 * big, b.z, 0.22 * big) }
+      if (on && this.smokeT < 0 && !this.quiet) { this.smokeT = 0.32; this.puff(b.x, f.g.position.y + 1.1 * big, b.z, 0.22 * big) }
     }
     ;(this.sparks.material as THREE.PointsMaterial).opacity = g.s.fireOut ? 0 : 0.4 + night * 0.6
     for (const [id, f] of this.fires) if (!live.has(id)) { this.group.remove(f.g); this.fires.delete(id) }
-    this.smokeP = this.smokeP.filter(p => (p.t += dt) < p.life)
+    this.smokeP = this.smokeP.filter(p => (p.t += dt) < p.life && !this.quiet)
     for (let i = 0; i < 46; i++) {
       const p = this.smokeP[i]
       if (p) { const k = p.t / p.life; p.x += wind * dt * 0.9; p.y += dt * 1.1; this.S.setScalar(p.s * (0.5 + k * 2.6) * (1 - Math.max(0, k - 0.7) * 3)); this.P.set(p.x, p.y, p.z) } else this.S.setScalar(0.0001)

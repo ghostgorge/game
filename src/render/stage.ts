@@ -124,7 +124,10 @@ export class Stage {
     if (m === 'ending') {
       // 所有人聚到滩头，面朝大海
       const live = this.game.alive(), I = this.game.isl
-      live.forEach((p, i) => { const x = c.x + (i - (live.length - 1) / 2) * 2.1; let z = 78; while (I.height(x, z) < 0.6 && z > c.z) z -= 0.4; z -= (i % 2) * 0.9; this.beach = i ? Math.min(this.beach, z) : z; p.x = p.px = x; p.z = p.pz = z; p.face = 0; p.task = { k: 'idle' }; p.carry = null })
+      const tall = this.w < this.h, row = tall ? 4 : 8, gap = tall ? 1.35 : 2.1
+      live.forEach((p, i) => { const k = Math.floor(i / row), inRow = Math.min(row, live.length - k * row), x = c.x + (i % row - (inRow - 1) / 2) * gap + (k % 2) * 0.5; let z = 78; while (I.height(x, z) < 0.6 && z > c.z) z -= 0.4; z -= (i % 2) * 0.7 + k * 1.5; this.beach = i ? Math.min(this.beach, z) : z; p.x = p.px = x; p.z = p.pz = z; p.face = 0; p.task = { k: 'idle' }; p.carry = null })
+      const lane = this.game.s.over === 'win' ? (x: number, z: number) => Math.abs(x - c.x) < 13 && z > this.beach - 25 : null
+      this.flora.setLane(this.game, lane); this.structures.lane = lane; this.fx.quiet = !!lane
       this.actors.selected = ''; this.tween = null
     }
   }
@@ -254,7 +257,7 @@ export class Stage {
     }
     if (this.mode === 'ending') {
       const a = this.arrive, m = this.game.isl.mirror
-      if (this.game.s.over === 'win') { const z = this.beach; V.set(c.x + (5 - a * 3) * m, 6.2 + a * 1.6, z - 9.5 - a * 3.5); V2.set(c.x + (7 - a * 5) * m, 4.6, z + 34) }
+      if (this.game.s.over === 'win') { const z = this.beach; const y = Math.max(5.4, this.game.isl.height(c.x, z - 19) + 3); const q = this.w < this.h ? 0.3 : 1; V.set(c.x + (4 - a * 3) * m * q, y + a * 1.2, z - 15 - a * 3); V2.set(c.x + (8 - a * 6) * m * q, 3.2 + a * 0.6, z + 34) }
       else { V.set(c.x + 6 + a * 16, 9 + a * 34, c.z + 24 + a * 48); V2.set(c.x, 1, c.z - 4) }
       this.camera.position.copy(V); this.controls.target.copy(V2); this.camera.lookAt(V2); return
     }

@@ -14,6 +14,7 @@ export interface Profile {
   explore: number // 0..1 探索积极性
   manage: 'daily' | 'casual' | 'once' | 'random'
   policy?: boolean // 是否会调整口粮/工时
+  messy?: boolean // 能盖什么就盖什么、能学什么就学什么
 }
 const BUILD_STD: BuildingId[] = ['leanto', 'collector', 'leanto', 'bench', 'leanto', 'collector', 'rack', 'hut', 'garden', 'trap', 'fence', 'hall', 'hut', 'garden', 'infirmary', 'depot', 'well', 'watch', 'beacon', 'trap']
 const TECH_STD: TechId[] = ['axe', 'farming', 'carpentry', 'pots', 'smoking', 'net', 'traps', 'herbal', 'baskets', 'spear', 'community', 'raincoat', 'reinforce', 'wells', 'weatherlore', 'beaconry', 'iron']
@@ -21,6 +22,7 @@ export const PROFILES: Record<string, Profile> = {
   neglect: { name: '放任不管', build: [], tech: [], explore: 0, manage: 'once' },
   random: { name: '随机乱点', build: BUILD_STD, tech: TECH_STD, explore: 0.3, manage: 'random' },
   casual: { name: '新手（每天看一眼）', build: BUILD_STD, tech: TECH_STD, explore: 0.35, manage: 'casual' },
+  newbie: { name: '真·新手（乱盖乱学）', build: [], tech: [], explore: 0.3, manage: 'casual', messy: true },
   steady: { name: '稳扎稳打', build: BUILD_STD, tech: TECH_STD, explore: 0.6, manage: 'daily', policy: true },
   fisher: { name: '靠海吃海', bias: { fish: 2.6, gather: 0.5, hunt: 0.2 }, build: ['leanto', 'rack', ...BUILD_STD.filter(b => b !== 'garden')], tech: ['net', 'traps', 'smoking', 'carpentry', 'axe', ...TECH_STD], explore: 0.4, manage: 'daily', policy: true },
   hunter: { name: '狩猎为生', bias: { hunt: 3, fish: 0.7, gather: 0.8 }, build: BUILD_STD.filter(b => b !== 'garden' && b !== 'trap'), tech: ['spear', 'smoking', 'herbal', 'axe', 'carpentry', ...TECH_STD], explore: 0.5, manage: 'daily', policy: true },
@@ -73,14 +75,17 @@ export function runBot(g: Game, pf: Profile, untilDay = 99): void {
         s.policies.fire = s.stock.wood > 45 ? 1 : 0
         s.policies.watch = g.day > 6 && !g.built('fence').length && g.foodTotal() > 30
       }
-      if (!s.research) { const t = pf.tech.find(t => !g.has(t) && !(TECHS[t].need && !g.has(TECHS[t].need!)) && g.canPay(TECHS[t].cost)); if (t && TECH_IDS.includes(t)) g.startResearch(t) }
+      const roll = (g.day * 7 + s.seed) % 97, techs = pf.messy ? TECH_IDS.slice(roll % TECH_IDS.length).concat(TECH_IDS) : pf.tech
+      if (!s.research) { const t = techs.find(t => !g.has(t) && !(TECHS[t].need && !g.has(TECHS[t].need!)) && g.canPay(TECHS[t].cost)); if (t && TECH_IDS.includes(t)) g.startResearch(t) }
       // 建造
       const site = s.buildings.some(b => b.progress < 1)
       if (!site) {
         const have = new Map<string, number>()
         for (const b of s.buildings) have.set(b.type, (have.get(b.type) ?? 0) + 1)
         const need = new Map<string, number>()
-        for (const t of pf.build) {
+        const opts = (Object.keys(BUILDINGS) as BuildingId[]).filter(b => b !== 'fire')
+        for (const t of pf.messy ? opts.slice(roll % opts.length).concat(opts) : pf.build) {
+          if (pf.messy && (!g.canPay(BUILDINGS[t].cost) || (have.get(t) ?? 0) > 2)) continue
           need.set(t, (need.get(t) ?? 0) + 1)
           if ((have.get(t) ?? 0) >= need.get(t)! || !g.unlocked(t)) continue
           if (t === 'leanto' && g.sturdyBeds() >= live.length) continue

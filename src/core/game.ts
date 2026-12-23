@@ -64,7 +64,8 @@ export class Game {
     return g
   }
   static load(json: string): Game { return new Game(JSON.parse(json) as State) }
-  save(): string { return JSON.stringify(this.s) }
+  /** 存档的同时清掉寻路缓存：缓存里可能还是旧路况，不清的话读档后的走向会和没读过档的不一样 */
+  save(): string { this.isl.refresh(); return JSON.stringify(this.s) }
 
   // ───────────────────────── 查询 ─────────────────────────
   get day() { return Math.floor(this.s.t / 24) + 1 }

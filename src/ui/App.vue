@@ -43,7 +43,7 @@ const playing = computed(() => ui.mode === 'play' && ready.value)
       <TopBar />
       <Roster />
       <Side v-if="!panel && !ui.place" />
-      <section v-if="panel && !ui.place" class="panel" :class="{ wide }" :key="ui.sel ? ui.sel.k + ui.sel.id : ui.panel"><component :is="panel" /></section>
+      <section v-if="panel && !ui.place" class="panel" :class="{ wide, atlas: !ui.sel && ui.panel === 'map' }" :key="ui.sel ? ui.sel.k + ui.sel.id : ui.panel"><component :is="panel" /></section>
       <Dock v-if="!ui.place" />
       <PlaceBar v-else />
       <Report v-if="ui.report && !G().s.event && !ui.chapter" />

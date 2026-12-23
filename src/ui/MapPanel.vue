@@ -38,10 +38,11 @@ const goto = () => { const a = ui.region && theStage().marks.anchors[ui.region];
 </script>
 <template>
   <Head t="探索" :sub="`探明 ${spots.filter(s => s.open).length - 1} / 9 处`" />
-  <div class="pbody">
+  <div class="pbody mapcols">
     <div class="minimap"><canvas ref="cv" :width="N" :height="N" />
       <i v-for="f in folk" :key="f.id" class="me" :style="{ left: f.x + '%', top: f.y + '%' }" />
       <button v-for="s in spots" :key="s.id" :class="{ open: s.open, can: s.can === 1, deep: s.can === 2, on: ui.region === s.id, busy: s.crew.length }" :style="{ left: s.x + '%', top: s.y + '%' }" @click="s.id === 'camp' ? null : openRegion(s.id)">{{ s.open || s.can ? REGIONS[s.id].name : '？' }}</button></div>
+    <div class="detail">
     <template v-if="sel">
       <h3 class="rname">{{ sel.open || sel.lv ? sel.r.name : '看不清的地方' }}<button class="link" @click="goto">看过去</button></h3>
       <p>{{ sel.open ? sel.r.found : sel.r.tip }}</p>
@@ -56,5 +57,6 @@ const goto = () => { const a = ui.region && theStage().marks.anchors[ui.region];
       <p v-else-if="sel.open && sel.id !== 'camp'" class="hint">{{ sel.r.deep ? '这里已经彻底摸清了。' : '这里没有更多秘密了，好好利用它。' }}</p>
     </template>
     <p v-else class="hint">点地图上的名字。黄色是现在就能去的，蓝色是还能再深入的。</p>
+    </div>
   </div>
 </template>

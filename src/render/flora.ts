@@ -140,7 +140,11 @@ export class Flora {
 
   }
 
+  /** 结局镜头要让出视线走廊：走廊里的高树暂时收起 */
+  lane: ((x: number, z: number) => boolean) | null = null
+  setLane(g: Game, f: Flora['lane']) { this.lane = f; for (const n of g.s.nodes) if (n.type === 'palm' || n.type === 'tree') this.put(n, true); this.fruits(); this.commit() }
   private want(n: ResNode): number {
+    if (this.lane && (n.type === 'palm' || n.type === 'tree') && this.lane(n.x, n.z)) return 0
     if (n.dead > 0) return 0
     if (n.type === 'tree') return 0.8 + 0.35 * ((n.id * 7) % 10) / 10
     if (n.type === 'palm') return 0.85 + ((n.id * 3) % 10) / 30

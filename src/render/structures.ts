@@ -202,6 +202,7 @@ export class Structures {
     const c = ok ? '#7dffcf' : '#ff5a43'; this.ghostMat.color.set(c); (this.ghostRing.material as THREE.MeshBasicMaterial).color.set(c)
     this.ghostRing.position.set(x, y + 0.15, z); this.ghostRing.scale.setScalar(BUILDINGS[type].size * 0.62 + 0.4)
   }
+  lane: ((x: number, z: number) => boolean) | null = null
   sync(g: Game, time: number, dt: number, night: number) {
     const live = new Set<number>()
     let beacon: Building | null = null
@@ -223,7 +224,8 @@ export class Structures {
       }
       const ends = e.mesh.geometry.userData.ends as number[] | undefined ?? (buildingGeo(b.type, b.lvl).userData.ends as number[])
       const done = b.progress >= 1
-      e.site.visible = !done && b.type !== 'fence'
+      const cut = !!this.lane && this.lane(b.x, b.z); e.mesh.visible = !cut; if (e.crops) e.crops.visible = !cut
+      e.site.visible = !done && b.type !== 'fence' && !cut
       e.mesh.geometry.setDrawRange(0, done ? Infinity : b.progress <= 0 ? 0 : ends[Math.min(ends.length - 1, Math.floor(b.progress * ends.length))])
       if (done && e.pop < 1) e.pop = Math.min(1, e.pop + dt * 2.4)
       const s = done ? 1 + Math.sin(e.pop * Math.PI) * 0.09 : 1
