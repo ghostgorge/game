@@ -33,7 +33,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     found: '半截船身卡在礁石上。舱门锈死了，但锅炉房那一侧裂开了口子，能拆的东西不少。',
     loot: { scrap: 5, wood: 6, ration: 4 }, insight: 6, item: 'toolbox',
     deep: {
-      title: '潜进底舱', hours: 5, risk: 0.16, cost: { fiber: 4 },
+      title: '潜进底舱', hours: 5, risk: 0.16, cost: { fiber: 8, wood: 4 },
       text: '憋一口气钻过第二道舱门，海图室竟然还是干的。一张手绘海图压在玻璃下面，季风和潮水标得清清楚楚。',
       loot: { scrap: 8, herb: 2 }, insight: 8, item: 'chart', diary: 1,
     },
@@ -59,7 +59,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     found: '硬木、藤蔓、草药，还有新鲜的蹄印。这里什么都有，也什么都可能遇上。',
     loot: { wood: 10, herb: 3 }, insight: 7,
     deep: {
-      title: '追踪兽道', hours: 5, risk: 0.2, cost: { wood: 4 },
+      title: '追踪兽道', hours: 5, risk: 0.2, cost: { wood: 8, herb: 2 },
       text: '顺着兽道走到底，是一棵中空的老榕树，树洞里挂满了蜂巢。守塔人在树皮上刻过一行字。',
       loot: { meat: 8, fruit: 6, herb: 4 }, insight: 8, item: 'honey', diary: 2,
     },
@@ -78,7 +78,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     found: '满坡都是敲下来就能用的黑石头。站在半山，第一次看清了整座岛的轮廓。',
     loot: { stone: 12 }, insight: 7,
     deep: {
-      title: '登顶', hours: 6, risk: 0.2, cost: { fiber: 6 },
+      title: '登顶', hours: 6, risk: 0.2, cost: { fiber: 12, scrap: 2 },
       text: '山顶有一圈石头垒的矮墙，是守塔人看云的地方。从这里能提前两天看见海上的坏天气。',
       loot: { stone: 6 }, insight: 12, item: 'summit', diary: 3,
     },
@@ -90,7 +90,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     found: '洞口不大，喊一声要过三秒才有回音。里面干燥，风完全进不来。',
     loot: { stone: 8 }, insight: 6,
     deep: {
-      title: '清理洞厅', hours: 6, risk: 0.12, cost: { wood: 8 },
+      title: '清理洞厅', hours: 6, risk: 0.12, cost: { wood: 14, fiber: 4 },
       text: '举着火把清出了一间能躺下所有人的洞厅。墙上有前人划的正字，一共十二个——整整六十天。',
       loot: { stone: 6, scrap: 3 }, insight: 9, item: 'refuge', diary: 4,
     },
@@ -102,7 +102,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     found: '塔身断了一半，门上的铜牌还在：「远星航运 七号灯塔」。如果灯能再亮一次……',
     loot: { scrap: 6, ration: 3 }, insight: 8,
     deep: {
-      title: '爬上灯室', hours: 5, risk: 0.18, cost: { wood: 6, fiber: 4 },
+      title: '爬上灯室', hours: 5, risk: 0.18, cost: { wood: 14, fiber: 8 },
       text: '旋梯断了七级，搭着木头爬了上去。菲涅尔透镜居然是完整的，擦掉灰，能照见自己的脸。',
       loot: { scrap: 6 }, insight: 10, item: 'lens', diary: 5,
     },
@@ -114,7 +114,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     found: '七尊石像背对着海站成一排，像在等谁，又像在送谁。脚下的田垄还隐约看得出来。',
     loot: { fruit: 10, herb: 3 }, insight: 10,
     deep: {
-      title: '清开石像下的陶罐', hours: 5, risk: 0.08, cost: { fiber: 4 },
+      title: '清开石像下的陶罐', hours: 5, risk: 0.08, cost: { fiber: 10, water: 6 },
       text: '陶罐里封着干透的块茎，用湿布包了一夜，竟然冒了芽。比野生的芋头大得多。',
       loot: { veg: 8 }, insight: 10, item: 'seeds', diary: 6,
     },

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js'
 import type { Game } from '../core/game.ts'
 import type { BuildingId, Fx, RegionId } from '../core/types.ts'
-import { BUILDINGS, NODES, RES } from '../core/data/defs.ts'
+import { AILMENTS, BUILDINGS, NODES, RES } from '../core/data/defs.ts'
 import { REGIONS, REGION_IDS } from '../core/data/regions.ts'
 import { PEOPLE } from '../core/data/people.ts'
 import { shared } from './geo.ts'
@@ -59,6 +59,7 @@ export class Stage {
   private orbitA = 0.4
   private lastWild = 0
   private beach = 50
+  private stale = false // 改分辨率会清空画布，要赶在下一次绘制之前做，否则会闪
   follow = ''
 
   constructor(canvas: HTMLCanvasElement, labels: HTMLElement, hooks: Hooks) {
@@ -238,6 +239,7 @@ export class Stage {
     this.fx.update(g, t, dt, tgt, clear ? 0 : this.wx.rain, wind, S.night, S.light)
     if (this.mode === 'play' && this.mouse.on && !this.mouse.touch && !this.down) { const id = tick ? this.personAt(this.mouse.x, this.mouse.y, 22) : this.actors.hover; this.actors.hover = id; this.renderer.domElement.style.cursor = this.place ? 'crosshair' : id ? 'pointer' : 'grab' }
     this.overlayDom(dt, dist, tick)
+    if (this.stale) { this.stale = false; this.resize() }
     this.renderer.render(this.scene, this.camera)
     this.tune(dt)
   }
@@ -296,13 +298,15 @@ export class Stage {
       if (!p.alive) { if (el) { el.remove(); this.tags.delete(p.id) } continue }
       if (!el) { el = document.createElement('div'); el.className = 'tag'; el.innerHTML = '<span class="say"></span><span class="nm"></span>'; this.labels.append(el); this.tags.set(p.id, el) }
       if (tick || !el.dataset.k) {
-        const say = p.thought && g.s.t < p.thoughtUntil && p.coma <= 0 ? p.thought : ''
-        const bad = p.coma > 0 ? '昏迷' : p.hp < 32 ? '危急' : g.sick(p) > 25 ? '生病' : p.sat < 18 ? '饿' : p.hyd < 20 ? '渴' : p.eng < 12 ? '累' : p.mor < 25 ? '低落' : ''
-        const key = say + '|' + bad + '|' + p.thoughtTone + (this.actors.selected === p.id)
+        const asleep = p.task.k === 'sleep'
+        const say = p.thought && g.s.t < p.thoughtUntil && p.coma <= 0 && !asleep ? p.thought : ''
+        const bad = p.coma > 0 ? '昏迷' : p.hp < 32 ? '危急' : g.sick(p) > 25 ? AILMENTS[p.ail.reduce((a, b) => (b.sev > a.sev ? b : a)).id].name : p.sat < 18 ? '饿' : p.hyd < 20 ? '渴' : p.eng < 12 ? '累' : p.mor < 25 ? '低落' : ''
+        const key = say + '|' + bad + '|' + p.thoughtTone + (this.actors.selected === p.id) + asleep
         if (el.dataset.k !== key) {
           el.dataset.k = key
           const a = el.children[0] as HTMLElement, b = el.children[1] as HTMLElement
           a.textContent = say; a.className = 'say ' + p.thoughtTone; a.hidden = !say; b.innerHTML = ''; b.append(PEOPLE[p.id].name); if (bad) { const i = document.createElement('i'); i.textContent = bad; b.append(i) }
+          b.hidden = asleep && !bad && this.actors.selected !== p.id
           el.classList.toggle('sel', this.actors.selected === p.id)
         }
       }
@@ -340,9 +344,9 @@ export class Stage {
     p.t += dt; p.n++
     if (p.t < 2) return
     const fps = p.n / p.t; p.t = p.n = 0
-    if (fps < 34 && p.pr > 0.65) { p.pr = Math.max(0.65, p.pr * 0.82); this.resize() }
+    if (fps < 34 && p.pr > 0.65) { p.pr = Math.max(0.65, p.pr * 0.82); this.stale = true }
     else if (fps < 20 && this.renderer.shadowMap.enabled) { this.sky.sun.castShadow = false; this.lastWild++ }
-    else if (fps > 57 && p.pr < p.max && this.lastWild < 3) { p.pr = Math.min(p.max, p.pr * 1.12); this.lastWild++; this.resize() }
+    else if (fps > 57 && p.pr < p.max && this.lastWild < 3) { p.pr = Math.min(p.max, p.pr * 1.12); this.lastWild++; this.stale = true }
   }
 }
 export const nodeName = (t: keyof typeof NODES) => NODES[t].name

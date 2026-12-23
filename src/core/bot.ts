@@ -25,6 +25,8 @@ export const PROFILES: Record<string, Profile> = {
   fisher: { name: '靠海吃海', bias: { fish: 2.6, gather: 0.5, hunt: 0.2 }, build: ['leanto', 'rack', ...BUILD_STD.filter(b => b !== 'garden')], tech: ['net', 'traps', 'smoking', 'carpentry', 'axe', ...TECH_STD], explore: 0.4, manage: 'daily', policy: true },
   hunter: { name: '狩猎为生', bias: { hunt: 3, fish: 0.7, gather: 0.8 }, build: BUILD_STD.filter(b => b !== 'garden' && b !== 'trap'), tech: ['spear', 'smoking', 'herbal', 'axe', 'carpentry', ...TECH_STD], explore: 0.5, manage: 'daily', policy: true },
   farmer: { name: '种田派', bias: { fish: 0.5, hunt: 0.3, cook: 1.4 }, build: ['leanto', 'collector', 'leanto', 'garden', 'garden', 'leanto', 'garden', 'bench', 'hut', 'garden', 'hall', 'hut', 'well', 'fence', 'depot', 'watch', 'beacon'], tech: ['farming', 'axe', 'carpentry', 'pots', 'community', ...TECH_STD], explore: 0.45, manage: 'daily', policy: true },
+  keeper: { name: '点灯的人', build: ['leanto', 'collector', 'leanto', 'bench', 'leanto', 'beacon', 'hut', ...BUILD_STD], tech: ['axe', 'carpentry', 'beaconry', 'pots', ...TECH_STD], explore: 0.8, manage: 'daily', policy: true },
+  fisher0: { name: '靠海吃海·不减粮', bias: { fish: 2.6, gather: 0.5, hunt: 0.2 }, build: ['leanto', 'rack', ...BUILD_STD.filter(b => b !== 'garden')], tech: ['net', 'traps', 'smoking', 'carpentry', 'axe', ...TECH_STD], explore: 0.4, manage: 'daily' },
   explorer: { name: '探险优先', build: BUILD_STD, tech: ['baskets', 'axe', 'carpentry', 'spear', 'beaconry', ...TECH_STD], explore: 1, manage: 'daily', policy: true },
 }
 
@@ -44,11 +46,11 @@ export function placeSomewhere(g: Game, type: BuildingId): string | null {
   return g.place(type, best.x, best.z, Math.atan2(f.x - best.x, f.z - best.z))
 }
 
-export function runBot(g: Game, pf: Profile): void {
+export function runBot(g: Game, pf: Profile, untilDay = 99): void {
   const s = g.s
   let lastDay = 0
   const jobs: JobId[] = ['gather', 'water', 'wood', 'fish', 'cook', 'craft', 'care', 'rest', 'stone']
-  while (!s.over) {
+  while (!s.over && g.day < untilDay) {
     if (s.event) {
       const ev = s.event
       const cs = EVENTS[ev.id].choices({ g, who: ev.who.map(w => g.person(w)!).filter(Boolean), data: {} })

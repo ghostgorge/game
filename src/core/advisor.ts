@@ -21,7 +21,7 @@ export function advise(g: Game): Advice[] {
   else if (fd < 2) add('food', 'warn', `食物只够 ${fd.toFixed(1)} 天`, { k: 'people' })
   if (s.fireOut && g.weatherId !== 'typhoon') add('fire', 'bad', '火灭了：没有木材', { k: 'people' })
   else if (s.stock.wood < 5) add('fire', 'warn', '柴火快烧完了', { k: 'people' })
-  const next = s.weather.findIndex((w, i) => i >= g.day && w.seen && (w.id === 'storm' || w.id === 'typhoon'))
+  const next = s.weather.findIndex((w, i) => i >= g.day && w.seen && (w.id === 'storm' || w.id === 'typhoon') && i < g.day + 6)
   if (next >= 0) { const dd = next + 1 - g.day; add('storm', dd <= 2 ? 'warn' : 'plain', `${dd === 1 ? '明天' : dd + ' 天后'}有${s.weather[next].id === 'typhoon' ? '台风' : '风暴'}${g.beds() < n ? `，还有 ${n - g.beds()} 人没有铺位` : ''}`, { k: 'build', id: g.unlocked('hut') ? 'hut' : 'leanto' }) }
   if (live.some(p => g.sick(p) > 25) && !live.some(p => p.job === 'care')) add('care', 'warn', '有人病着，但没有人负责照护', { k: 'people' })
   if (g.beds() < n && next < 0) add('beds', g.day > 3 ? 'warn' : 'plain', `有 ${n - g.beds()} 人睡在露天，睡不好也容易着凉`, { k: 'build', id: 'leanto' })
@@ -71,7 +71,10 @@ export function suggestJobs(g: Game, bias: Partial<Record<JobId, number>> = {}):
     care: sick ? 5 + sick * 2 : 0.5,
     rest: 0.4,
   }
-  for (const k in bias) dem[k as JobId] *= bias[k as JobId]!
+  // 快断粮时一切让路：先保住嘴，再谈工程和偏好
+  const sat = g.alive().reduce((a, p) => a + p.sat, 0) / Math.max(1, n), famine = fd < 1 || sat < 45
+  if (famine) { dem.gather = 9; dem.fish = 8.5; dem.hunt *= 2; dem.wood *= st.wood < 3 ? 1 : 0.4; dem.stone *= 0.2; dem.salvage *= 0.2; dem.craft *= 0.3; if (!g.alive().some(p => p.coma > 0)) dem.care *= 0.4 }
+  else for (const k in bias) dem[k as JobId] *= bias[k as JobId]!
   if (g.stormy) for (const k of ['gather', 'fish', 'hunt', 'wood', 'stone', 'salvage', 'water'] as JobId[]) dem[k] *= 0.15
   while (free.length) {
     let best: [Person, JobId, number] | null = null
@@ -82,7 +85,7 @@ export function suggestJobs(g: Game, bias: Partial<Record<JobId, number>> = {}):
     }
     const [p, j] = best!
     out.set(p.id, j); free.splice(free.indexOf(p), 1)
-    dem[j] *= { water: n > 6 ? 0.45 : 0.25, gather: 0.5, fish: 0.45, hunt: 0.6, wood: 0.45, stone: 0.3, salvage: 0.3, craft: sites ? 0.4 : 0.15, cook: 0.12, care: 0.15, rest: 0.6 }[j]
+    dem[j] *= { water: n > 6 ? 0.45 : 0.25, gather: famine ? 0.7 : 0.5, fish: famine ? 0.65 : 0.45, hunt: 0.6, wood: 0.45, stone: 0.3, salvage: 0.3, craft: sites ? 0.4 : 0.15, cook: 0.12, care: 0.15, rest: 0.6 }[j]
   }
   return out
 }

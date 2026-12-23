@@ -39,7 +39,7 @@ void main(){
   vec3 N = normalize(vec3((n-.5)*.55,1.,(n2-.5)*.45));
   float sp = pow(max(dot(reflect(-uSunDir,N),V),0.),70.);
   float fr = pow(1.-max(V.y,0.),3.);
-  vec3 col = c*uLight + uFog*fr*.32 + uSun*sp*(1.-uStorm)*.9;
+  vec3 col = c*uLight + uFog*fr*.32 + uSun*sp*(1.-uStorm)*(.9-uNight*.62);
   col = mix(col, vec3(1.)*(uLight*.95+.05), foam);
   float haze = smoothstep(uFogFar*.4,uFogFar*.96,length(cameraPosition-vW));
   float a = mix(.55,.97,smoothstep(.0,1.3,d));

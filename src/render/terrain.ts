@@ -88,7 +88,7 @@ export class Terrain {
       for (let c = 0; c < G * G; c++) { D[c * 4] = tr[c]; D[c * 4 + 1] = this.shown[c] * 255; D[c * 4 + 3] = 255 }
       this.mask.needsUpdate = true
     }
-    const k = this.overlay === 'none' ? 0 : 0.78
+    const k = this.overlay === 'none' ? 0 : 0.66
     this.uOverK.value += (k - this.uOverK.value) * Math.min(1, dt * 7)
     if (tick && this.overlay === 'trail') this.paint(g)
   }

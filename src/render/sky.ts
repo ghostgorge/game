@@ -4,16 +4,16 @@ import { rng } from './geo.ts'
 interface Key { h: number; top: string; mid: string; sun: string; si: number; hs: string; hg: string; hi: number }
 /** 一天的光。夜里刻意不全黑：玩家要看得清营地。 */
 const KEYS: Key[] = [
-  { h: 0, top: '#0b1a3a', mid: '#1f3a5f', sun: '#8fb2ff', si: 0.95, hs: '#4d6aa8', hg: '#22313f', hi: 1.15 },
-  { h: 4.6, top: '#13234a', mid: '#3b5278', sun: '#8fb2ff', si: 0.8, hs: '#5a74ac', hg: '#2a3844', hi: 1.15 },
+  { h: 0, top: '#0b1a3a', mid: '#1f3a5f', sun: '#a9c2ff', si: 1.15, hs: '#6b86ba', hg: '#36485a', hi: 1.5 },
+  { h: 4.6, top: '#13234a', mid: '#3b5278', sun: '#a9c2ff', si: 1.05, hs: '#7690c0', hg: '#3d4d5c', hi: 1.5 },
   { h: 6, top: '#5b95cf', mid: '#ffd0a0', sun: '#ffc48c', si: 2.3, hs: '#c5d3ea', hg: '#8d8263', hi: 1.75 },
   { h: 7.4, top: '#3f97d6', mid: '#cdeaf0', sun: '#ffe9c4', si: 2.7, hs: '#cfe6f5', hg: '#8c8f68', hi: 1.55 },
   { h: 12.5, top: '#2f8fdb', mid: '#c4ecf4', sun: '#fff6e2', si: 3.1, hs: '#d8eefa', hg: '#97996e', hi: 1.6 },
   { h: 16.5, top: '#3a8bcf', mid: '#d9ece6', sun: '#ffe2ae', si: 2.8, hs: '#d5e2ee', hg: '#94886a', hi: 1.5 },
   { h: 18.4, top: '#5a6fae', mid: '#ff9a6b', sun: '#ff9550', si: 2.0, hs: '#c0a8c4', hg: '#7a5c50', hi: 1.3 },
   { h: 19.8, top: '#26356b', mid: '#a0668a', sun: '#c08cb8', si: 0.9, hs: '#7b7bb8', hg: '#40384a', hi: 1.2 },
-  { h: 21.2, top: '#0f1f45', mid: '#29456f', sun: '#8fb2ff', si: 0.9, hs: '#5470ae', hg: '#263543', hi: 1.15 },
-  { h: 24, top: '#0b1a3a', mid: '#1f3a5f', sun: '#8fb2ff', si: 0.95, hs: '#4d6aa8', hg: '#22313f', hi: 1.15 },
+  { h: 21.2, top: '#0f1f45', mid: '#29456f', sun: '#a9c2ff', si: 1.1, hs: '#708bc0', hg: '#3a4b5d', hi: 1.45 },
+  { h: 24, top: '#0b1a3a', mid: '#1f3a5f', sun: '#a9c2ff', si: 1.15, hs: '#6b86ba', hg: '#36485a', hi: 1.5 },
 ]
 
 export class Sky {

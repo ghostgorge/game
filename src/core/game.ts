@@ -5,6 +5,7 @@ import { AILMENTS, BEACON_STAGES, BUILDINGS, DIFFS, FIRES, FOODS, GOALS, HOURS, 
 import { DIARY, ITEMS, REGIONS } from './data/regions.ts'
 import { PEOPLE, PEOPLE_IDS } from './data/people.ts'
 import { EVENTS, tryDailyEvent } from './events.ts'
+import { thoughtFor } from './thoughts.ts'
 import type { AilmentId, Building, BuildingId, Cost, Difficulty, Factor, Fx, ItemId, JobId, LogEntry, NodeType, Person, PhaseId, RegionId, ResId, ResNode, SkillId, State, Stock, Task, TechId, WeatherId } from './types.ts'
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v)
@@ -618,18 +619,7 @@ export class Game {
     if (this.phase === 'rain' && p.hp < 65 && chance(s, 0.003 * harm)) this.ail(p, 'fever', range(s, 25, 45))
     // 头顶的想法：把隐藏变量翻译成人话
     if (s.t > p.thoughtUntil && h >= 6 && h < 23 && chance(s, 0.34)) {
-      const v = PEOPLE[p.id].voice
-      const opts: [string, Person['thoughtTone']][] = []
-      if (p.hyd < 35) opts.push(['嗓子要冒烟了。', 'bad'])
-      if (p.sat < 35) opts.push([s.policies.ration === 0 ? '半份饭，越吃越饿。' : '肚子在叫。', 'bad'])
-      if (p.eng < 28) opts.push(['手都抬不起来了。', 'bad'])
-      if (p.sleptOut) opts.push(['昨晚后背全是露水。', 'bad'])
-      const dom = Math.max(p.diet.fruit, p.diet.fish, p.diet.meat, p.diet.veg)
-      if (dom > 0.74) opts.push([p.diet.fish === dom ? '又是鱼……' : p.diet.fruit === dom ? '再吃椰子我要变椰子了。' : p.diet.meat === dom ? '想吃口青的。' : '芋头、芋头、还是芋头。', 'bad'])
-      if (p.job !== 'rest' && p.idleH > 2) opts.push(['好像没我的活儿。', 'bad'])
-      if (s.policies.hours === 2 && p.mor < 55) opts.push(['天都黑了还在干。', 'bad'])
-      if (!opts.length || chance(s, 0.25)) opts.push(p.mor > 58 ? [v.good, 'good'] : p.mor < 40 ? [v.bad, 'bad'] : ['慢慢来，日子要一天一天过。', 'plain'])
-      const [t, tone] = pick(s, opts)
+      const [t, tone] = thoughtFor(this, p)
       this.think(p, t, tone)
     }
   }
