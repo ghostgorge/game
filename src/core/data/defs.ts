@@ -158,7 +158,7 @@ export const FIRES = [
 export const DIFFS = {
   easy: { name: '悠闲', desc: '资源多、伤病轻，适合看风景和故事', need: 0.85, yield: 1.2, harm: 0.6, start: 1.5 },
   normal: { name: '标准', desc: '会饿、会吵、会受伤，但总有办法', need: 1.05, yield: 0.96, harm: 1, start: 1 },
-  hard: { name: '硬核', desc: '岛不会对你客气', need: 1.12, yield: 0.86, harm: 1.4, start: 0.7 },
+  hard: { name: '硬核', desc: '岛不会对你客气', need: 1.11, yield: 0.885, harm: 1.4, start: 0.8 },
 } as const
 
 export interface GoalDef { id: string; phase: number; text: string; reward: string; insight: number; res?: Cost; mood?: number }
