@@ -14,6 +14,7 @@ export interface Profile {
   explore: number // 0..1 探索积极性
   manage: 'daily' | 'casual' | 'once' | 'random'
   policy?: boolean // 是否会调整口粮/工时
+  lock?: Partial<Record<keyof Game['s']['policies'], number>> // 控制变量实验用：锁死某根全局控制杆
   messy?: boolean // 能盖什么就盖什么、能学什么就学什么
 }
 const BUILD_STD: BuildingId[] = ['leanto', 'collector', 'leanto', 'bench', 'leanto', 'collector', 'rack', 'hut', 'garden', 'trap', 'fence', 'hall', 'hut', 'garden', 'infirmary', 'depot', 'well', 'watch', 'beacon', 'trap']
@@ -28,7 +29,6 @@ export const PROFILES: Record<string, Profile> = {
   hunter: { name: '狩猎为生', bias: { hunt: 3, fish: 0.7, gather: 0.8 }, build: BUILD_STD.filter(b => b !== 'garden' && b !== 'trap'), tech: ['spear', 'smoking', 'herbal', 'axe', 'carpentry', ...TECH_STD], explore: 0.5, manage: 'daily', policy: true },
   farmer: { name: '种田派', bias: { fish: 0.5, hunt: 0.3, cook: 1.4 }, build: ['leanto', 'collector', 'leanto', 'garden', 'garden', 'leanto', 'garden', 'bench', 'hut', 'garden', 'hall', 'hut', 'well', 'fence', 'depot', 'watch', 'beacon'], tech: ['farming', 'axe', 'carpentry', 'pots', 'community', ...TECH_STD], explore: 0.45, manage: 'daily', policy: true },
   keeper: { name: '点灯的人', build: ['leanto', 'collector', 'leanto', 'bench', 'leanto', 'beacon', 'hut', ...BUILD_STD], tech: ['axe', 'carpentry', 'beaconry', 'pots', ...TECH_STD], explore: 0.8, manage: 'daily', policy: true },
-  fisher0: { name: '靠海吃海·不减粮', bias: { fish: 2.6, gather: 0.5, hunt: 0.2 }, build: ['leanto', 'rack', ...BUILD_STD.filter(b => b !== 'garden')], tech: ['net', 'traps', 'smoking', 'carpentry', 'axe', ...TECH_STD], explore: 0.4, manage: 'daily' },
   explorer: { name: '探险优先', build: BUILD_STD, tech: ['baskets', 'axe', 'carpentry', 'spear', 'beaconry', ...TECH_STD], explore: 1, manage: 'daily', policy: true },
 }
 
@@ -71,9 +71,15 @@ export function runBot(g: Game, pf: Profile, untilDay = 99): void {
       if (pf.policy) {
         const mor = live.reduce((a, p) => a + p.mor, 0) / live.length, eng = live.reduce((a, p) => a + p.eng, 0) / live.length
         s.policies.ration = fd < 1.6 ? 0 : fd > 6 ? 2 : 1
-        s.policies.hours = mor < 40 || eng < 38 ? 0 : 1
+        if (pf.lock?.hours !== 3) s.policies.hours = mor < 40 || eng < 38 ? 0 : 1
         s.policies.fire = s.stock.wood > 45 ? 1 : 0
         s.policies.watch = g.day > 6 && !g.built('fence').length && g.foodTotal() > 30
+      }
+      if (pf.lock) {
+        const h = s.policies.hours
+        Object.assign(s.policies, pf.lock)
+        if (pf.lock.watch !== undefined) s.policies.watch = !!pf.lock.watch
+        if (pf.lock.hours === 3) s.policies.hours = g.strain < 1 ? 2 : g.strain >= 3 ? 1 : h // 3 = 张弛交替：冲三天、缓几天
       }
       const roll = (g.day * 7 + s.seed) % 97, techs = pf.messy ? TECH_IDS.slice(roll % TECH_IDS.length).concat(TECH_IDS) : pf.tech
       if (!s.research) { const t = techs.find(t => !g.has(t) && !(TECHS[t].need && !g.has(TECHS[t].need!)) && g.canPay(TECHS[t].cost)); if (t && TECH_IDS.includes(t)) g.startResearch(t) }

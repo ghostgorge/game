@@ -147,9 +147,9 @@ export const RATIONS = [
   { name: '加餐', mult: 1.35, mood: 9, desc: '多吃三成多，心情 +9，体力恢复更快' },
 ]
 export const HOURS = [
-  { name: '轻松', end: 15, mood: 7, desc: '15 点收工，心情 +7，恢复得好' },
-  { name: '标准', end: 17.5, mood: 0, desc: '17 点半收工' },
-  { name: '赶工', end: 20.5, mood: -11, desc: '20 点半收工，心情 −11，疲劳时更容易受伤' },
+  { name: '轻松', end: 15, mood: 7, strain: -2, desc: '15 点收工，心情 +7，很快把攒下的劳累还掉' },
+  { name: '标准', end: 17.5, mood: 0, strain: -0.7, desc: '17 点半收工，劳累慢慢消退' },
+  { name: '赶工', end: 20.5, mood: -5, strain: 1, desc: '20 点半收工，每天攒 1 点劳累。冲两三天很划算，连着赶会掉心情、睡不好、常受伤' },
 ]
 export const FIRES = [
   { name: '小火', burn: 0.17, desc: '每天约 4 份柴' },

@@ -73,6 +73,8 @@ export class Game {
   get diff() { return DIFFS[this.s.difficulty] }
   /** 伤害系数：难度 × 章节 */
   get harm() { return this.diff.harm * T.phaseHarm[this.phaseIdx] }
+  /** 攒下的劳累，上限 T.strainMax。赶工一天 +1，标准工时每天还 0.7，轻松每天还 2 */
+  get strain() { return this.s.flags.strain ?? 0 }
   get phaseIdx() { return clamp(Math.floor((this.day - 1) / PHASE_LEN), 0, 3) }
   get phase(): PhaseId { return this.s.phases[this.phaseIdx] }
   get weatherId(): WeatherId { return this.s.weather[clamp(this.day - 1, 0, DAYS - 1)].id }
@@ -456,6 +458,8 @@ export class Game {
   /** 清晨 5 点：结算昨天、更新生态、翻到新的一天 */
   private dawn() {
     const s = this.s, ph = this.phase
+    // 劳累：赶工是借来的时间。短冲划算，连着赶就要还
+    s.flags.strain = clamp(this.strain + HOURS[s.policies.hours].strain, 0, T.strainMax)
     const fruitK = ph === 'rain' ? 1.3 : ph === 'dry' ? 0.55 : 1
     for (const n of s.nodes) {
       const d = NODES[n.type]
@@ -567,6 +571,7 @@ export class Game {
     e *= 1 - sick
     if (p.sat < 20 || p.hyd < 20) e *= 0.75
     if (p.id === 'man') e *= 0.85
+    if (this.hour > 18.5) e *= 0.75 // 天黑了，摸着干
     if ((this.s.flags.toolbroke ?? 0) > this.s.t) e *= 0.85
     return e
   }
@@ -582,6 +587,7 @@ export class Game {
     if (s.fireOut) add('没有火的夜晚', -8); else if (s.policies.fire) add('旺旺的火', 5)
     add(`口粮${RATIONS[s.policies.ration].name}`, RATIONS[s.policies.ration].mood)
     add(`${HOURS[s.policies.hours].name}的工时`, HOURS[s.policies.hours].mood)
+    if (this.strain > 1.5) add('攒下的劳累', -this.strain * T.strainMood)
     const dom = Math.max(p.diet.fruit, p.diet.fish, p.diet.meat, p.diet.veg)
     if (dom > 0.72) add(`顿顿都是${{ fruit: '野果', fish: '鱼', meat: '肉', veg: '芋头' }[(Object.keys(p.diet) as (keyof Person['diet'])[]).find(k => p.diet[k] === dom)!]}`, -(dom - 0.72) * 45)
     else if (dom < 0.52) add('吃得有花样', 4)
@@ -813,7 +819,7 @@ export class Game {
     if (!bd && this.wx.rain) q *= 0.55
     if (this.stormy) q *= 0.8
     p.sleepQ = q; p.sleptOut = !bd
-    p.eng = clamp(p.eng + (T.sleepBase + T.sleepQ * q) * (s.policies.ration === 2 ? 1.08 : 1) * dt, 0, 100)
+    p.eng = clamp(p.eng + (T.sleepBase + T.sleepQ * q) * (s.policies.ration === 2 ? 1.08 : 1) * (1 - this.strain * T.strainSleep) * dt, 0, 100)
   }
   private doBedrest(p: Person, dt: number) {
     if (p.task.k !== 'sleep') p.task = { k: 'sleep', b: this.bedFor(p) }
@@ -910,7 +916,7 @@ export class Game {
     if (this.level(p, k) > l) { this.say(`${PEOPLE[p.id].name}的${({ gather: '采集', wood: '劳力', fish: '渔猎', craft: '工匠', cook: '炊事', care: '照护', explore: '探索' } as const)[k]}更熟练了（${this.level(p, k)} 级）`, 'good'); this.fx.push({ k: 'pop', text: '技艺提升', x: p.x, z: p.z, tone: 'good' }) }
   }
   private hazard(p: Person, base: number, dt: number) {
-    let r = base * dt * this.harm * T.injury
+    let r = base * dt * this.harm * T.injury * (1 + this.strain * T.strainHurt)
     if (p.eng < 25) r *= 2
     if (this.wx.rain) r *= 1.4
     if (this.hour > 17.5) r *= 1.5

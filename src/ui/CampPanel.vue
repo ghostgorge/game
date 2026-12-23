@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { feast, G, openPanel, refuge, touch } from '../app.ts'
+import { T } from '../core/config.ts'
 import { BEACON_STAGES, FIRES, HOURS, RATIONS } from '../core/data/defs.ts'
 import { ITEMS } from '../core/data/regions.ts'
 import Cost from './Cost.vue'
@@ -15,7 +16,7 @@ const bl = computed(() => { G(); const b = g.value.s.buildings.find(b => b.type 
   <Head t="营地的规矩" :sub="`平均心情 ${avg}`" />
   <div class="pbody">
     <h3>口粮</h3><div class="seg"><button v-for="(r, i) in RATIONS" :key="i" :class="{ on: P.ration === i }" @click="set('ration', i)">{{ r.name }}</button></div><p class="hint">{{ RATIONS[P.ration].desc }}</p>
-    <h3>工时</h3><div class="seg"><button v-for="(r, i) in HOURS" :key="i" :class="{ on: P.hours === i }" @click="set('hours', i)">{{ r.name }}</button></div><p class="hint">{{ HOURS[P.hours].desc }}</p>
+    <h3>工时</h3><div class="seg"><button v-for="(r, i) in HOURS" :key="i" :class="{ on: P.hours === i }" @click="set('hours', i)">{{ r.name }}</button></div><p class="hint">{{ HOURS[P.hours].desc }}</p><div v-if="g.strain > 0.5" class="bars"><div :class="g.strain > 5.5 ? 'bad' : g.strain > 3 ? 'warn' : ''"><Icon n="energy" :s="16" /><span>劳累</span><u><i :style="{ width: g.strain / T.strainMax * 100 + '%' }" /></u><b>{{ g.strain.toFixed(1) }}</b></div></div>
     <h3>篝火</h3><div class="seg"><button v-for="(r, i) in FIRES" :key="i" :class="{ on: P.fire === i }" @click="set('fire', i)">{{ r.name }}</button></div><p class="hint">{{ FIRES[P.fire].desc }}</p>
     <h3>守夜</h3><div class="seg"><button :class="{ on: !P.watch }" @click="set('watch', false)">都去睡</button><button :class="{ on: P.watch }" @click="set('watch', true)">轮流守夜</button></div><p class="hint">{{ P.watch ? '每晚一个人醒着，野兽偷粮的损失大减，但那个人第二天会累。' : '所有人都能睡好。第 6 天以后，夜里可能会有东西来翻粮食。' }}</p>
     <h3>聚餐</h3><p class="hint">{{ g.built('hall').length ? '吃掉每人两份食物，换来三天半的好心情。五天才能办一次。' : '有了长桌才能办。' }}</p><button v-if="g.built('hall').length" class="cta" @click="feast">办一场聚餐</button>

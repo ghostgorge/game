@@ -30,6 +30,7 @@ export const T = {
   raidFrom: 6,
   stormDmg: 2.1, typhoonDmg: 4.2,
   exploreTime: 1.95, exploreRisk: 1.5, explorePack: 3, exploreInsight: 0.7,
+  strainMood: 1.8, strainHurt: 0.09, strainSleep: 0.03, strainMax: 9, // 连着赶工攒下的劳累，每点的影响
   injury: 1.5, // 工伤总系数
   regen: 0.27, // 不饿不渴时每小时回血
   wear: 1.4, // 建筑每日自然老化

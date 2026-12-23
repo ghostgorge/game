@@ -35,6 +35,7 @@ export function advise(g: Game): Advice[] {
   if (!s.research && g.day >= 2) add('tech', 'plain', '还没选定要琢磨的手艺，灵感在白白攒着', { k: 'tech' })
   const low = live.filter(p => p.mor < 35)
   if (low.length) add('mor', 'warn', `${low.map(p => PEOPLE[p.id].name).join('、')}情绪很低，点开看看原因`, { k: 'person', id: low[0].id })
+  if (g.strain > 4 && s.policies.hours === 2) add('strain', g.strain > 5.5 ? 'bad' : 'warn', '连着赶工太久了，大家又累又容易受伤，歇几天吧', { k: 'policy' })
   const full = (['wood', 'fiber', 'stone'] as const).filter(r => s.stock[r] >= g.capOf(r) - 1)
   if (full.length) add('cap', 'plain', '有资源堆满了，再采只能丢掉', { k: 'build', id: 'depot' })
   if (!g.regionOpen('spring') && g.day <= 4) add('spring', 'plain', `北边：${REGIONS.spring.tip}`, { k: 'map', id: 'spring' })

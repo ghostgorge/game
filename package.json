@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
     "test": "node --test tests/*.test.ts",
-    "balance": "node tools/balance.ts"
+    "balance": "node tools/balance.ts",
+    "sweep": "node tools/sweep.ts"
   },
   "dependencies": {
     "three": "^0.188.0",
