@@ -68,6 +68,13 @@ export class Sound {
       case 'alarm': [0, 0.25, 0.5].forEach(d => this.tone(740, t + d, 0.16, 0.16, 'square')); break
       case 'death': [220, 208, 165].forEach((f, i) => this.tone(f, t + i * 0.5, 1.6, 0.22, 'sine')); break
       case 'thunder': this.hiss(t + 0.15, 2.6, 2.4, 160, 0.4, 45); this.tone(55, t + 0.15, 1.8, 0.7, 'sine', 32); break
+      case 'era': seq([262, 330, 392, 523], 0.16, 1.1, 0.2); for (const f of [523, 659, 784]) this.tone(f, t + 0.75, 1.8, 0.14, 'triangle'); this.tone(131, t + 0.75, 2, 0.3, 'sine'); break
+      case 'horn1': for (const f of [165, 208]) this.tone(f, t, 1.3, 0.13, 'sawtooth', f * 0.985); break
+      // 灾害过场：各自从远处滚过来，在画面最狠的那一下炸开
+      case 'quake': this.hiss(t, 8, 2.2, 90, 0.5, 60); this.tone(38, t, 7.5, 0.7, 'sine', 30); for (let i = 0; i < 9; i++) { this.hiss(t + 0.9 + i * 0.62 + Math.random() * 0.3, 0.45, 1.1, 260 + Math.random() * 500, 0.8, 90); this.tone(70 + Math.random() * 30, t + 0.9 + i * 0.62, 0.4, 0.35, 'sine', 36) } this.hiss(t + 4, 1.6, 2.2, 420, 0.5, 80); break
+      case 'tsunami': this.hiss(t, 4, 0.5, 300, 0.4, 700); for (let i = 0; i < 6; i++) this.tone(740, t + 0.6 + i * 0.5, 0.3, 0.1, 'square'); this.hiss(t + 3.2, 5.2, 1.5, 180, 0.4, 420); this.tone(48, t + 3.4, 5.5, 0.6, 'sine', 34); this.hiss(t + 7.4, 3.6, 3, 900, 0.3, 160); break
+      case 'eruption': this.tone(42, t, 5, 0.5, 'sine', 34); this.hiss(t, 5, 0.9, 80, 0.5, 120); for (const d of [2.4, 4.1, 7]) { this.hiss(t + d, 2.4, 3, 340, 0.4, 55); this.tone(62, t + d, 1.8, 0.8, 'sine', 28) } for (let i = 0; i < 8; i++) this.hiss(t + 7.4 + i * 0.4, 0.3, 0.8, 600, 0.9, 140); break
+      case 'beasts': for (let i = 0; i < 26; i++) this.tone(64 + Math.random() * 20, t + 0.4 + i * 0.24 + Math.random() * 0.08, 0.13, 0.3 + Math.min(0.3, i * 0.02), 'sine', 40); for (let i = 0; i < 5; i++) this.tone(150 + Math.random() * 60, t + 2 + i * 1.1, 0.55, 0.16, 'sawtooth', 80); this.hiss(t + 4.2, 1.2, 1.6, 700, 0.6, 120); break
       case 'horn': for (const d of [0, 2.5, 5]) for (const f of [98, 123.5, 147]) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = f; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(0.17, t + d + 0.25); g.gain.setValueAtTime(0.17, t + d + 1.5); g.gain.linearRampToValueAtTime(0, t + d + 2.1); o.connect(lp); lp.connect(g); g.connect(this.sfx); o.start(t + d); o.stop(t + d + 2.2) } break
     }
   }

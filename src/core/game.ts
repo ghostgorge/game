@@ -2,6 +2,7 @@ import { Island, G } from './island.ts'
 import { chance, hashSeed, irange, pick, rand, range, shuffle, weighted } from './rng.ts'
 import { DAYS, PHASE_LEN, SHIP_HOUR, STEP, T, XP_LV } from './config.ts'
 import { AILMENTS, BUILDINGS, DIFFS, FIRES, FOODS, GOALS, HOURS, JOBS, JOB_IDS, NODES, PHASES, RATIONS, RES, RES_IDS, SKILL_IDS, TECHS, TECH_IDS, WEATHER } from './data/defs.ts'
+import { chainTo } from './data/techs.ts'
 import { attr, ERAS, LEVELS, maxLevel } from './data/levels.ts'
 import type { AttrId } from './data/levels.ts'
 import { bedInside, bedSpot } from './data/beds.ts'
@@ -15,7 +16,7 @@ import { hourlyDooms, resolveStrike, scheduleDooms } from './disaster.ts'
 import { dailyRival, newRival, nightFoes, rivalSeed, visitIfLate } from './rival.ts'
 import { dailyPosts, hourlyVoyage, sailStep } from './travel.ts'
 import { thoughtFor } from './thoughts.ts'
-import type { AilmentId, Building, BuildingId, Cost, Difficulty, Factor, Fx, ItemId, JobId, LogEntry, Mode, NodeType, Person, PhaseId, RegionId, ResId, ResNode, SkillId, State, Stock, Task, TechId, WeatherId } from './types.ts'
+import type { AilmentId, Building, BuildingId, Cost, Difficulty, Discovery, Factor, Fx, ItemId, JobId, LogEntry, Mode, NodeType, Person, PhaseId, RegionId, ResId, ResNode, SkillId, State, Stock, Task, TechId, WeatherId } from './types.ts'
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v)
 const hyp = Math.hypot
@@ -337,6 +338,24 @@ export class Game {
     this.addInsight(0)
     return null
   }
+  /** 指定一条学习路线：把还差的前置由浅到深排好，学完一门自动接下一门 */
+  planTo(id: TechId): string | null {
+    const chain = chainTo(id, t => this.has(t))
+    if (!chain.length) return '已经会了'
+    this.s.plan = chain
+    if (this.s.research && !chain.includes(this.s.research.id)) { const err = this.startResearch(chain[0]); if (err && err !== '材料不够') return err }
+    this.stepPlan()
+    return null
+  }
+  /** 路线上的下一门：材料够了就自己开工 */
+  stepPlan() {
+    const s = this.s
+    if (!s.plan?.length) return
+    s.plan = s.plan.filter(t => !this.has(t))
+    if (s.research) return
+    const next = s.plan.find(t => this.techOpen(t))
+    if (next && this.startResearch(next) === null) this.say(`接着琢磨「${TECHS[next].name}」`)
+  }
   get mastery() { return this.s.flags.mastery ?? 0 }
   masteryNeed() { return 70 + this.mastery * 22 }
   insightK() { return this.m('insight') * (this.has('school') ? 1.35 : 1) * (this.here('fang') ? 1.08 : 1) }
@@ -628,6 +647,7 @@ export class Game {
     this.checkGoals()
     if (s.voyage) hourlyVoyage(this)
     hourlyDooms(this)
+    this.stepPlan()
     if (!s.flags.refuge && s.flags.refuge_at && s.t >= s.flags.refuge_at) { this.toggleRefuge(); s.flags.refuge_at = 0 }
     if (s.flags.refuge && s.flags.refuge_until && s.t > s.flags.refuge_until && !this.stormy) this.toggleRefuge()
     if (h === 2) { if (!nightFoes(this)) this.nightRaid() }
@@ -1456,8 +1476,8 @@ export class Game {
     const risk = this.exploreInfo(id, by).risk
     s.explored[id] = lv
     this.count('reg_' + id); if (id === 'jungle') this.count('boar_seen')
-    const c = this.regionSpot(id)
-    for (const [res, n] of Object.entries(d.loot) as [ResId, number][]) this.gain(res, Math.round(n * this.diff.yield * this.m('loot')), c.x, c.z)
+    const c = this.regionSpot(id), got: Discovery = { lv, by: by.id, loot: [], insight: Math.round(d.insight * T.exploreInsight * this.m('loot') * this.insightK()), item: d.item, findLoot: [], more: '', hurt: '' }
+    for (const [res, n] of Object.entries(d.loot) as [ResId, number][]) { const k = Math.round(n * this.diff.yield * this.m('loot')); this.gain(res, k, c.x, c.z); got.loot.push([res, k]) }
     this.addInsight(d.insight * T.exploreInsight * this.m('loot'))
     this.say(`${PEOPLE[by.id].name}${lv === 2 ? `完成了「${r.deep!.title}」` : `探明了「${r.name}」`}。${lv === 2 ? r.deep!.text : r.found}`, 'story')
     this.fx.push({ k: 'toast', text: lv === 2 ? `${r.name}：${r.deep!.title}` : `探明「${r.name}」`, tone: 'story' })
@@ -1465,28 +1485,30 @@ export class Game {
     if (lv === 2) this.addDiary(r.deep!.diary)
     this.mood(null, lv === 2 ? '岛上又多了一个故事' : '发现了新地方', 5, 3)
     for (const p of crew) { p.expedition = null; p.explored = 0; p.task = { k: 'idle' } }
-    if (chance(s, risk)) this.ail(pick(s, crew.length ? crew : [by]), chance(s, 0.75) ? 'injury' : 'fever', range(s, 28, 60))
+    if (chance(s, risk)) { const p = pick(s, crew.length ? crew : [by]); this.ail(p, chance(s, 0.75) ? 'injury' : 'fever', range(s, 28, 60)); got.hurt = p.id }
     this.refreshMods(); this.refugeCell = -1
-    if (lv === 1) this.uncover(id, crew.length ? crew : [by])
-    this.fx.push({ k: 'explored', region: id }, { k: 'sound', id: 'discover' })
+    if (lv === 1) this.uncover(id, crew.length ? crew : [by], got)
+    this.fx.push({ k: 'explored', region: id, got }, { k: 'sound', id: 'discover' })
     if (id === 'haven') { if (!s.rival.met) { s.rival.met = true; if (!s.event) fireEvent(this, 'cove_meet'); else s.queue.push({ id: 'cove_meet', day: this.day + 1 }) } }
     s.flags['disc_t'] = s.t; s.flags['disc_' + id] = lv
   }
 
   /** 每处地方都藏着一样意外的东西，开局洗牌决定 */
-  private uncover(id: RegionId, crew: Person[]) {
+  private uncover(id: RegionId, crew: Person[], got: Discovery) {
     const s = this.s, f = FINDS[s.finds[id] ?? '']
     if (!f) return
     const c = this.regionSpot(id)
-    for (const [r, n] of Object.entries(f.loot ?? {}) as [ResId, number][]) this.gain(r, Math.round(n * this.diff.yield * this.m('loot')))
+    got.find = f.id
+    for (const [r, n] of Object.entries(f.loot ?? {}) as [ResId, number][]) { const k = Math.round(n * this.diff.yield * this.m('loot')); this.gain(r, k); got.findLoot.push([r, k]) }
     let more = ''
     if (f.id === 'mural') this.addInsight(12)
     if (f.id === 'blueprint') { const t = shuffle(s, TECH_IDS.filter(t => !this.has(t) && !s.eureka.includes(t) && TECHS[t].col >= 1 && TECHS[t].col <= 3))[0]; if (t) { s.eureka.push(t); more = `「${TECHS[t].name}」所需灵感减半。` } }
     if (f.id === 'hotspring') { s.flags.spa = 1; for (const p of this.alive()) p.eng = Math.min(100, p.eng + 35) }
-    if (f.id === 'den') this.ail(pick(s, crew), 'injury', range(s, 22, 44))
+    if (f.id === 'den') { const p = pick(s, crew); this.ail(p, 'injury', range(s, 22, 44)); got.hurt ||= p.id }
     if (f.id === 'marker') { const d = s.dooms[0]; if (d) { d.known = 2; more = `簿子最后一页圈着一个日子：第 ${Math.floor(d.t / 24) + 1} 天。` } }
     if (f.id === 'lode' || f.id === 'orchard') this.isl.addNodes(s, s.nodes, f.id === 'lode' ? 'vein' : 'bush', id, f.id === 'lode' ? 1 : 3)
     this.say(`${f.name}：${f.text}${more}`, 'story')
+    got.more = more
     s.flags['find_' + id] = 1
     this.fx.push({ k: 'pop', text: f.name, x: c.x, z: c.z, tone: 'story' })
   }

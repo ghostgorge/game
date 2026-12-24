@@ -3,7 +3,9 @@ import { computed } from 'vue'
 import { PEOPLE } from '../core/data/people.ts'
 const p = defineProps<{ id: string; s?: number; mood?: number; dim?: boolean }>()
 const L = computed(() => PEOPLE[p.id].look)
-const bg = computed(() => ({ lin: '#2f6f8a', su: '#466b3c', zhou: '#6d4c39', ya: '#8a3f49', chen: '#8a6a2c', mei: '#5a4b7a', luo: '#3f5f4f', man: '#2f7f84' } as Record<string, string>)[p.id] ?? '#335')
+/** 随机来的人没有指定底色，按名字从同一组色里取一个，保证同一个人始终一样 */
+const MORE = ['#2f6f8a', '#4f6b3c', '#7a4c39', '#7b3f5c', '#7a6a2c', '#4f4f86', '#2f6a5a', '#8a5230', '#3d5f7a', '#6a3f3f']
+const bg = computed(() => ({ lin: '#2f6f8a', su: '#466b3c', zhou: '#6d4c39', ya: '#8a3f49', chen: '#8a6a2c', mei: '#5a4b7a', luo: '#3f5f4f', man: '#2f7f84' } as Record<string, string>)[p.id] ?? MORE[[...p.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7) % MORE.length])
 const mouth = computed(() => { const m = p.mood ?? 65; return m > 60 ? 'M25 41q7 6 14 0' : m > 35 ? 'M27.500 42.500q4.500 1 9 0' : 'M25 44.500q7-5 14 0' })
 const old = computed(() => PEOPLE[p.id].age > 50)
 </script>

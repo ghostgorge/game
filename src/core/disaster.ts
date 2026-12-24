@@ -1,7 +1,7 @@
 import type { Game } from './game.ts'
 import type { Building, Doom, HazardId, ResId, State, StrikeReport } from './types.ts'
 import { chance, range, shuffle, weighted } from './rng.ts'
-import { FOODS, RES } from './data/defs.ts'
+import { FOODS, RES, TECHS } from './data/defs.ts'
 import { attr } from './data/levels.ts'
 import { fireEvent } from './events.ts'
 
@@ -56,6 +56,38 @@ export function hourlyDooms(g: Game) {
 }
 export function dayWord(g: Game, t: number) { const n = Math.floor(t / 24) + 1 - g.day; return n <= 0 ? '今天' : n === 1 ? '明天' : n === 2 ? '后天' : `${n} 天后` }
 export const nextDoom = (g: Game) => g.s.dooms.find(d => d.known > 0)
+
+/** 防灾清单：每样灾害现在有哪些准备、还差什么。界面直接照着念，点一下就能去补 */
+export interface Ready { label: string; note: string; ok: boolean; act?: { k: 'tech' | 'build' | 'policy' | 'map' | 'upgrade'; id?: string } }
+export function readiness(g: Game, id: HazardId): Ready[] {
+  const s = g.s, I = g.isl, o: Ready[] = [], add = (ok: boolean, label: string, note: string, act?: Ready['act']) => o.push({ ok, label, note, act: ok ? undefined : act })
+  const tech = (t: 'quakeproof' | 'drainage' | 'reinforce' | 'spear' | 'walls', note: string) => add(g.has(t), TECHS[t].name, note, { k: 'tech', id: t })
+  const see = () => add(foresight(g, id) > 0, '测得准日子', id === 'beasts' ? '有瞭望台，提前一天多看见' : g.item('geophone') ? '地震仪提前 3 天测准' : '「地听」提前 2 天测准，来得及做准备', id === 'beasts' ? { k: g.unlocked('watch') ? 'build' : 'tech', id: g.unlocked('watch') ? 'watch' : 'weatherlore' } : { k: 'tech', id: 'seismology' })
+  const mine = s.buildings.filter(b => g.lv(b) >= 1 && b.type !== 'fire')
+  if (id === 'quake') {
+    see(); tech('quakeproof', '建筑损伤 −55%')
+    const brick = mine.filter(b => attr(b.type, g.lv(b), 'quake') > 1).length
+    add(!brick || g.has('quakeproof'), '砖楼都有地基', brick ? `${brick} 座砖楼比木屋更怕晃` : '还没有怕晃的砖楼', { k: 'tech', id: 'quakeproof' })
+  } else if (id === 'tsunami') {
+    see()
+    let pass = 1; const wall = s.buildings.filter(b => b.type === 'seawall' && g.lv(b)); for (const b of wall) pass *= 1 - g.val(b, 'dam') * (0.5 + 0.5 * b.hp / 100)
+    add(wall.length > 0, '海堤', wall.length ? `${wall.length} 段，挡掉 ${Math.round((1 - pass) * 100)}% 的浪` : '营地和海之间没有遮挡', g.unlocked('seawall') ? { k: 'build', id: 'seawall' } : { k: 'tech', id: 'levee' })
+    const low = mine.filter(b => b.type !== 'seawall' && b.type !== 'trap' && b.type !== 'dock' && I.height(b.x, b.z) < 2.6).length
+    add(low <= mine.length * 0.25, '房子盖在高处', low ? `${low} 座盖得太低，浪一来就进水` : '没有低洼处的房子')
+    tech('drainage', '再把浪引走 15%')
+  } else if (id === 'eruption') {
+    see(); tech('drainage', '熔岩与灰雨的损失 −60%')
+    const path = I.lava().flat(), hot = mine.filter(b => path.some(p => Math.hypot(p.x - b.x, p.z - b.z) < 3.4)).length
+    add(!hot, '避开熔岩沟', hot ? `${hot} 座房子正好在熔岩会走的沟里` : '没有房子挡在熔岩的路上')
+    add(g.item('refuge'), '有山洞可撤', '清理出回声洞，全员撤进去就不会受伤', { k: 'map', id: 'cave' })
+  } else {
+    see()
+    const f = g.built('fence')[0]
+    add(!!f, f ? g.nameOf(f) : '围墙', f ? `守备 +${Math.round(g.val(f, 'guard') * (0.4 + 0.6 * f.hp / 100))}` : '没有围墙，野兽直接冲进来', g.unlocked('fence') ? { k: 'build', id: 'fence' } : { k: 'tech', id: 'spear' })
+    tech('spear', '守备 +8'); add(s.policies.watch, '有人守夜', '守备 +6', { k: 'policy' }); add(s.policies.fire === 1, '旺火', '守备 +5', { k: 'policy' })
+  }
+  return o
+}
 
 /** 结算。先改世界，再把每一分减免的来历写成清点表 */
 export function resolveStrike(g: Game): StrikeReport | null {

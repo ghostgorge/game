@@ -162,6 +162,7 @@ export interface State {
   fireOut: boolean
   tech: TechId[]
   research: { id: TechId; p: number } | null
+  plan?: TechId[] // 玩家指定的学习路线，学完一门自动接下一门
   insight: number // 未分配的灵感
   eureka: TechId[]
   counters: Record<string, number>
@@ -181,6 +182,8 @@ export interface State {
   over: null | 'win' | 'lose'
 }
 
+/** 一次探索到底换来了什么：界面用它拼「发现」卡，把立即所得和长久好处分开写 */
+export interface Discovery { lv: 1 | 2; by: string; loot: [ResId, number][]; insight: number; item?: ItemId; find?: string; findLoot: [ResId, number][]; more: string; hurt: string }
 /** 模拟过程中抛给表现层的一次性事件（音效、飘字、镜头） */
 export type Fx =
   | { k: 'gain'; res: ResId; n: number; x: number; z: number }
@@ -188,6 +191,6 @@ export type Fx =
   | { k: 'sound'; id: string }
   | { k: 'built'; b: number } | { k: 'death'; who: string } | { k: 'phase'; id: PhaseId }
   | { k: 'day'; day: number } | { k: 'toast'; text: string; tone: LogEntry['tone'] }
-  | { k: 'node'; id: number } | { k: 'explored'; region: RegionId } | { k: 'tech'; id: TechId } | { k: 'thunder' }
+  | { k: 'node'; id: number } | { k: 'explored'; region: RegionId; got?: Discovery } | { k: 'tech'; id: TechId } | { k: 'thunder' }
   | { k: 'goal'; id: string } | { k: 'pause'; why: string }
   | { k: 'strike'; id: HazardId; sev: number } | { k: 'raid'; who: 'beast' | 'folk'; n: number; won: boolean } | { k: 'era'; n: number } | { k: 'sail'; out: boolean }
