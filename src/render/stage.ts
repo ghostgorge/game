@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js'
 import type { Game } from '../core/game.ts'
-import type { BuildingId, Fx, RegionId } from '../core/types.ts'
+import type { BuildingId, Fx, HazardId, RegionId } from '../core/types.ts'
 import { AILMENTS, BUILDINGS, NODES, RES } from '../core/data/defs.ts'
 import { REGIONS, REGION_IDS } from '../core/data/regions.ts'
 import { PEOPLE } from '../core/data/people.ts'
@@ -12,7 +12,9 @@ import { Sea } from './sea.ts'
 import { Sky } from './sky.ts'
 import { Flora } from './flora.ts'
 import { Actors } from './people.ts'
-import { Structures, Landmarks } from './structures.ts'
+import { Settlements, Structures, buildingTop } from './structures.ts'
+import { Landmarks } from './landmarks.ts'
+import { Strike } from './strike.ts'
 import { Effects } from './fx.ts'
 
 export type Pick = { k: 'person'; id: string } | { k: 'building'; id: number } | { k: 'node'; id: number } | { k: 'ground'; x: number; z: number }
@@ -34,7 +36,7 @@ export class Stage {
   camera = new THREE.PerspectiveCamera(38, 1, 0.5, 900)
   controls: MapControls
   game!: Game
-  terrain!: Terrain; sea!: Sea; sky!: Sky; flora!: Flora; actors!: Actors; structures!: Structures; marks!: Landmarks; fx!: Effects
+  terrain!: Terrain; sea!: Sea; sky!: Sky; flora!: Flora; actors!: Actors; structures!: Structures; marks!: Landmarks; fx!: Effects; towns!: Settlements; strike!: Strike
   mode: 'orbit' | 'play' | 'ending' = 'orbit'
   arrive = 0 // 大船靠岸的演出进度
   private labels: HTMLElement
@@ -98,8 +100,9 @@ export class Stage {
     for (const o of this.world) { this.scene.remove(o); o.traverse(m => { const q = m as THREE.Mesh; q.geometry?.dispose?.() }) }
     this.game = g
     this.terrain = new Terrain(g.isl); this.terrain.reveal(g)
-    this.sea = new Sea(g.isl); this.sky = new Sky(); this.flora = new Flora(g); this.actors = new Actors(); this.structures = new Structures(); this.marks = new Landmarks(g); this.fx = new Effects(g)
-    this.world = [this.terrain.mesh, this.sea.mesh, this.sea.pond, this.sky.group, this.flora.group, this.actors.group, this.structures.group, this.marks.group, this.fx.group]
+    this.sea = new Sea(g.isl); this.sky = new Sky(); this.flora = new Flora(g); this.actors = new Actors(); this.structures = new Structures(); this.marks = new Landmarks(g); this.fx = new Effects(g); this.towns = new Settlements(); this.strike = new Strike(g, this.fx)
+    this.structures.onDust = (x, y, z, r, big) => { if (this.mode === 'play') this.fx.dust(x, y, z, r, big ? 16 : 8) }
+    this.world = [this.terrain.mesh, this.sea.mesh, this.sea.pond, this.sky.group, this.flora.group, this.actors.group, this.structures.group, this.marks.group, this.fx.group, this.towns.group, this.strike.group]
     this.scene.add(...this.world)
     this.labels.replaceChildren(); this.tags.clear(); this.pins.clear(); this.bars.clear(); this.flies = []
     for (const id of REGION_IDS) {
@@ -141,7 +144,7 @@ export class Stage {
 
   // ───────── 放置预览 ─────────
   beginPlace(type: BuildingId) {
-    const f = this.game.firePos()
+    const f = this.game.firePos(); this.spin = 0
     this.place = { type, x: f.x + 5, z: f.z, rot: 0, ok: false, why: '', mult: 1, notes: [] }
     if (type === 'fence') { this.place.x = f.x; this.place.z = f.z }
     else {
@@ -150,16 +153,18 @@ export class Stage {
       out: for (let r = 0; r < 34; r += 1.6) for (let a = 0; a < 6.28; a += 0.5) { const x = q.x + Math.cos(a) * r, z = q.z + Math.sin(a) * r; if (this.game.site(type, x, z).ok) { this.place.x = x; this.place.z = z; break out } }
     }
     this.evalPlace()
-    if (type === 'trap' || type === 'garden') this.focusOn(this.place.x, this.place.z, 34)
+    if (type === 'trap' || type === 'garden' || type === 'dock' || type === 'seawall' || type === 'mine') this.focusOn(this.place.x, this.place.z, 34)
     this.setOverlay(type === 'garden' ? 'soil' : BUILDINGS[type].storm > 0.3 && type !== 'trap' ? 'lee' : 'none')
   }
-  rotatePlace() { if (this.place) { this.place.rot += Math.PI / 4; this.evalPlace() } }
+  private spin = 0 // 玩家在默认朝向上又转了多少
+  rotatePlace() { if (this.place) { this.spin += Math.PI / 4; this.evalPlace() } }
   confirmPlace() { if (this.place?.ok) this.hooks.placed(this.place) }
   endPlace() { this.place = null; this.structures.setGhost(null); this.setOverlay('none'); this.hooks.placement(null) }
   private evalPlace() {
     const p = this.place!; Object.assign(p, this.game.site(p.type, p.x, p.z))
-    if (!this.game.canPay(BUILDINGS[p.type].cost)) { p.ok = false; p.why = '材料不够' }
-    this.structures.setGhost(p.type, p.x, Math.max(this.game.isl.height(p.x, p.z), -0.35), p.z, p.rot, p.ok)
+    p.rot = this.game.restRot(p.type, p.x, p.z) + this.spin
+    if (!this.game.canPay(this.game.adj(BUILDINGS[p.type].cost))) { p.ok = false; p.why = '材料不够' }
+    this.structures.setGhost(p.type, p.x, Structures.baseY(this.game, p), p.z, p.rot, p.ok, this.game)
     this.hooks.placement({ ...p })
   }
   private moveGhost(sx: number, sy: number) {
@@ -206,7 +211,9 @@ export class Stage {
     if (f.k === 'gain') this.floatText(`+${f.n >= 9.5 ? Math.round(f.n) : f.n.toFixed(f.n % 1 < 0.05 ? 0 : 1)} ${RES[f.res].name}`, f.x, f.z, 'gain')
     else if (f.k === 'pop') this.floatText(f.text, f.x, f.z, f.tone)
     else if (f.k === 'thunder') this.sky.lightning()
-    else if (f.k === 'built') { const b = this.game.s.buildings.find(b => b.id === f.b); if (b) { for (let i = 0; i < 10; i++) this.fx.puff(b.x + Math.cos(i) * 1.4, this.game.isl.height(b.x, b.z) + 0.4, b.z + Math.sin(i) * 1.4, 0.42); this.floatText(`${BUILDINGS[b.type].name}${b.type === 'beacon' ? ` 第 ${b.lvl} 阶` : ''} 落成`, b.x, b.z, 'good') } }
+    else if (f.k === 'built') { const b = this.game.s.buildings.find(b => b.id === f.b); if (b) { const y = Structures.baseY(this.game, b), r = BUILDINGS[b.type].size * 0.55; this.fx.dust(b.x, y + 0.3, b.z, r, 12); this.fx.ringAt(b.x, y, b.z, r + 0.8); this.floatText(`${this.game.nameOf(b)} 落成`, b.x, b.z, 'good') } }
+    else if (f.k === 'era') { const c = this.game.firePos(); this.fx.confetti(c.x, this.game.isl.height(c.x, c.z) + 2, c.z); this.fx.ringAt(c.x, this.game.isl.height(c.x, c.z), c.z, 11); this.focusOn(c.x, c.z, 40) }
+    else if (f.k === 'raid') { if (this.strike.id !== 'beasts') this.fx.raid(f.who, f.n, f.won) }
   }
   private floatText(text: string, x: number, z: number, cls: string) {
     if (this.flies.length > 14) { const o = this.flies.shift()!; o.el.remove() }
@@ -217,37 +224,54 @@ export class Stage {
 
   // ───────── 每帧 ─────────
   frame(dt: number, alpha: number, speed: number) {
-    const g = this.game, t = (this.time += dt), S = this.sky
+    const g = this.game, t = (this.time += dt), S = this.sky, X = this.strike
     this.tickT += dt; const tick = this.tickT > 0.25; if (tick) this.tickT = 0
     const w = g.wx, k = Math.min(1, dt * 0.8)
     this.wx.rain += (w.rain - this.wx.rain) * k; this.wx.wind += (w.wind - this.wx.wind) * k; this.wx.dark += (w.dark - this.wx.dark) * k; this.wx.heat += ((g.weatherId === 'heat' ? 1 : 0) - this.wx.heat) * k
+    X.update(t, dt)
     this.moveCamera(dt)
     const tgt = this.controls.target, dist = this.camera.position.distanceTo(tgt)
     const hour = this.mode === 'orbit' ? 16.6 : this.mode === 'ending' ? (g.s.over === 'win' ? 7 + Math.min(1.6, this.arrive * 1.6) : 18.6) : g.hour
     const clear = this.mode !== 'play'
-    S.update(hour, clear ? 0 : this.wx.dark, clear ? 0 : this.wx.heat, tgt, dist * 0.85, t, dt, this.wx.wind)
-    const wind = clear ? 0.35 : this.wx.wind
-    shared.uTime.value = t; shared.uWind.value = 0.25 + wind * 0.75; shared.uWet.value = clear ? 0 : Math.min(1, this.wx.rain)
+    const ash = !clear && g.ashy ? 0.55 : 0
+    S.update(hour, clear ? 0 : Math.max(this.wx.dark, ash, X.red), clear ? 0 : this.wx.heat, tgt, dist * 0.85, t, dt, this.wx.wind)
+    if (X.red > 0) { S.mid.lerp(CG.set('#a83418'), X.red); S.top.lerp(CG.set('#3a1512'), X.red); S.sun.color.lerp(CG.set('#ff7a3c'), X.red); S.hemi.color.lerp(CG.set('#ff9a6a'), X.red * 0.7) }
+    const wind = clear ? 0.35 : this.wx.wind, busy = tick ? (this.busy = this.busyNow(g)) : this.busy
+    shared.uTime.value = t; shared.uWind.value = 0.25 + wind * 0.75 + X.shake * 1.6; shared.uWet.value = clear ? 0 : Math.min(1, this.wx.rain)
     shared.uMist.value.copy(S.mid).lerp(CG.set('#dfe9ea'), 0.35)
     const fog = this.scene.fog as THREE.Fog, thick = g.weatherId === 'fog' && !clear
     fog.color.copy(S.mid); const fn = thick ? 24 : 130 - this.wx.dark * 60, ff = thick ? 150 : 440 - this.wx.dark * 170; fog.near += (fn - fog.near) * k; fog.far += (ff - fog.far) * k
     const u = this.sea.u
-    u.uTime.value = t; u.uWave.value = 0.35 + wind * 0.65; (u.uLight.value as THREE.Color).copy(S.light); (u.uSun.value as THREE.Color).copy(S.sunCol); (u.uSunDir.value as THREE.Vector3).copy(S.sunDir); (u.uFog.value as THREE.Color).copy(S.mid); u.uFogFar.value = fog.far; u.uStorm.value = clear ? 0 : this.wx.dark; u.uNight.value = S.night
+    u.uTime.value = t; u.uWave.value = 0.35 + wind * 0.65; (u.uLight.value as THREE.Color).copy(S.light); (u.uSun.value as THREE.Color).copy(S.sunCol); (u.uSunDir.value as THREE.Vector3).copy(S.sunDir); (u.uFog.value as THREE.Color).copy(S.mid); u.uFogFar.value = fog.far; u.uStorm.value = clear ? 0 : this.wx.dark; u.uNight.value = S.night; u.uLvl.value = X.level
     ;(this.sea.pond.material as THREE.MeshPhongMaterial).color.set('#4fc6c4')
     this.terrain.update(g, dt, tick)
     this.flora.update(g, t, dt, tick)
     this.actors.sync(g, this.mode === 'play' ? alpha : 1, t, this.mode === 'play' ? dt * Math.min(2.2, speed) : dt)
-    this.structures.sync(g, t, dt, S.night)
+    this.structures.quake = X.shake; this.structures.sync(g, t, dt, S.night, wind, busy); this.towns.sync(g, t, tick, dt, wind)
     this.marks.updateShip(g, t, this.mode === 'ending' && g.s.over === 'win' ? Math.max(0.001, this.arrive) : 0)
-    this.fx.update(g, t, dt, tgt, clear ? 0 : this.wx.rain, wind, S.night, S.light)
+    this.marks.magma.material.opacity = X.id === 'eruption' ? Math.min(1, X.t / 2) : g.ashy && !clear ? 0.6 + Math.sin(t * 2) * 0.15 : g.s.dooms.some(d => d.id === 'eruption' && d.known > 0) ? 0.35 + Math.sin(t * 1.5) * 0.2 : 0
+    this.fx.update(g, t, dt, tgt, clear ? 0 : this.wx.rain, wind, S.night, S.light, busy, this.towns.coveFire)
     if (this.mode === 'play' && this.mouse.on && !this.mouse.touch && !this.down) { const id = tick ? this.personAt(this.mouse.x, this.mouse.y, 22) : this.actors.hover; this.actors.hover = id; this.renderer.domElement.style.cursor = this.place ? 'crosshair' : id ? 'pointer' : 'grab' }
     this.overlayDom(dt, dist, tick)
     if (this.stale) { this.stale = false; this.resize() }
     this.renderer.render(this.scene, this.camera)
     this.tune(dt)
   }
+  private busy = new Set<number>()
+  /** 眼下有人在里面干活的建筑：机器会转、烟囱会冒烟 */
+  private busyNow(g: Game) { const s = new Set<number>(); for (const p of g.alive()) { const k = p.task; if (k.k === 'make' || k.k === 'smoke' || k.k === 'study' || k.k === 'tend') s.add(k.b); else if (k.k === 'work') { const w = g.nodeById(k.node)?.well; if (w) s.add(w) } } return s }
+  private back: { p: THREE.Vector3; t: THREE.Vector3 } | null = null
+  /** 灾害过场开始与收场：镜头借走，再还回来 */
+  showStrike(id: HazardId, sev: number) { this.back = { p: this.camera.position.clone(), t: this.controls.target.clone() }; this.tween = null; this.follow = ''; this.controls.enabled = false; this.strike.start(id, sev) }
+  endStrike() { this.strike.stop(); this.controls.enabled = this.mode === 'play'; const c = this.game.firePos(), b = this.back; this.back = null; if (b) { this.camera.position.copy(b.p); this.controls.target.copy(b.t) } this.camera.fov = this.w < this.h ? 50 : 38; this.camera.updateProjectionMatrix(); this.focusOn(c.x, c.z, 40) }
   private moveCamera(dt: number) {
     const c = this.game.isl.center('camp')
+    if (this.strike.id) {
+      const X = this.strike, q = reduced ? 0.15 : 1; X.camera(V, V2, this.w < this.h)
+      const s = X.shake * q, n = this.time * 34; V.x += Math.sin(n * 1.1) * s * 0.55; V.y += Math.sin(n * 1.37 + 1) * s * 0.5; V2.x += Math.sin(n * 0.93 + 2) * s * 0.4; V2.y += Math.cos(n * 1.21) * s * 0.35
+      const e = X.t < 0.9 && this.back ? X.t / 0.9 : 1, k = e * e * (3 - 2 * e); if (this.back && k < 1) { V.lerpVectors(this.back.p, V, k); V2.lerpVectors(this.back.t, V2, k) }
+      this.camera.position.copy(V); this.controls.target.copy(V2); this.camera.lookAt(V2); return
+    }
     if (this.mode === 'orbit') {
       if (!reduced) this.orbitA += dt * 0.035
       const wide = this.w > this.h * 1.2
@@ -288,7 +312,7 @@ export class Stage {
   }
 
   private overlayDom(dt: number, dist: number, tick: boolean) {
-    const g = this.game, play = this.mode === 'play'
+    const g = this.game, play = this.mode === 'play' && !this.strike.id
     this.labels.style.display = play ? '' : 'none'
     if (!play) return
     const put = (el: HTMLElement, x: number, y: number, z: number, o = 1) => {
@@ -313,7 +337,8 @@ export class Stage {
           el.classList.toggle('sel', this.actors.selected === p.id)
         }
       }
-      if (this.actors.pos(p.id, V2)) put(el, V2.x, V2.y + 0.25, V2.z, dist > 95 ? 0 : 1); else el.style.visibility = 'hidden'
+      if (this.actors.root(p.id)?.visible === false && this.actors.selected !== p.id) { if (el.style.visibility !== 'hidden') el.style.visibility = 'hidden' }
+      else if (this.actors.pos(p.id, V2)) put(el, V2.x, V2.y + 0.25, V2.z, dist > 95 ? 0 : 1); else el.style.visibility = 'hidden'
       el.classList.toggle('far', dist > 58)
     }
     for (const [id, el] of this.pins) {
@@ -334,8 +359,8 @@ export class Stage {
       let el = this.bars.get(b.id)
       if (!el) { el = document.createElement('div'); el.className = 'bar'; el.innerHTML = '<b></b><span><i></i></span>'; this.labels.append(el); this.bars.set(b.id, el) }
       const site = b.progress < 1
-      if (tick || !el.dataset.k) { el.dataset.k = '1'; (el.children[0] as HTMLElement).textContent = site ? BUILDINGS[b.type].name : '破损'; el.classList.toggle('hurt', !site); ((el.children[1] as HTMLElement).children[0] as HTMLElement).style.width = `${Math.round((site ? b.progress : b.hp / 100) * 100)}%` }
-      put(el, b.x, this.game.isl.height(b.x, b.z) + 1.7, b.z, dist > 90 ? 0 : 1)
+      if (tick || !el.dataset.k) { el.dataset.k = '1'; (el.children[0] as HTMLElement).textContent = site ? (b.lvl > 1 ? '升级 ' : '') + BUILDINGS[b.type].name : '破损'; el.classList.toggle('hurt', !site); ((el.children[1] as HTMLElement).children[0] as HTMLElement).style.width = `${Math.round((site ? b.progress : b.hp / 100) * 100)}%` }
+      put(el, b.x, Structures.baseY(g, b) + Math.min(6, 0.6 + buildingTop(b.type, Math.max(1, g.lv(b)))), b.z, dist > 90 ? 0 : 1)
     }
     for (const [id, el] of this.bars) if (!seen.has(id)) { el.remove(); this.bars.delete(id) }
     this.flies = this.flies.filter(f => { f.t += dt; if (f.t >= f.life) { f.el.remove(); return false } const k = f.t / f.life; put(f.el, f.p.x, f.p.y + k * 1.9, f.p.z, k > 0.7 ? (1 - k) / 0.3 : 1); return true })

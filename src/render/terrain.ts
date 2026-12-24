@@ -85,7 +85,7 @@ export class Terrain {
     }
     if (dirty) {
       const D = this.maskData, tr = g.s.trail
-      for (let c = 0; c < G * G; c++) { D[c * 4] = tr[c]; D[c * 4 + 1] = this.shown[c] * 255; D[c * 4 + 3] = 255 }
+      for (let c = 0; c < G * G; c++) { D[c * 4] = tr[c]; D[c * 4 + 1] = this.shown[c] * 255; D[c * 4 + 2] = I.road.has(c) ? 255 : 0; D[c * 4 + 3] = 255 }
       this.mask.needsUpdate = true
     }
     const k = this.overlay === 'none' ? 0 : 0.66
@@ -99,7 +99,7 @@ export class Terrain {
   private paint(g: Game) {
     const I = this.isl, D = this.overData, c = new THREE.Color()
     const lo = C('#e8d9a0'), hi = C(this.overlay === 'soil' ? '#2f6b2a' : this.overlay === 'lee' ? '#1d5f8f' : '#d1382a')
-    const regs = ['#f0c987', '#c8776a', '#e6b85c', '#4fb3a5', '#3f8f4e', '#7a8f55', '#8b8d99', '#7a6ea8', '#d6704b', '#c79ad0'].map(C)
+    const regs = ['#f0c987', '#c8776a', '#e6b85c', '#4fb3a5', '#3f8f4e', '#7a8f55', '#8b8d99', '#7a6ea8', '#d6704b', '#c79ad0', '#5f86c8'].map(C)
     for (let k = 0; k < G * G; k++) {
       const p = I.cellPos(k), land = I.height(p.x, p.z) > -0.2
       const v = this.overlay === 'soil' ? I.soil[k] : this.overlay === 'lee' ? I.lee[k] : g.s.trail[k] / 200

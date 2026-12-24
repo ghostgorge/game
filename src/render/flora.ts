@@ -47,6 +47,8 @@ function herbGeo() {
   return k.build()
 }
 const rockGeo = () => new Kit().ball(0.72, 0, '#8c8f96', { p: [0, 0.36, 0], s: [1.15, 0.85, 1], j: 0.2 }).ball(0.45, 0, '#9da0a5', { p: [0.68, 0.2, 0.3], j: 0.14 }).ball(0.34, 0, '#7c7f87', { p: [-0.55, 0.16, 0.42], j: 0.1 }).build()
+/** 矿脉：暗色岩体里嵌着一簇簇橙红的矿晶，和灰石堆一眼分得开 */
+const veinGeo = () => { const k = new Kit().ball(0.8, 0, '#51485a', { p: [0, 0.4, 0], s: [1.2, 0.95, 1], j: 0.2 }).ball(0.5, 0, '#5f5468', { p: [0.7, 0.24, 0.35], j: 0.15 }).ball(0.42, 0, '#463e4e', { p: [-0.62, 0.2, 0.4], j: 0.12 }); for (const [x, y, z, h, a, b] of [[0.15, 0.85, 0.2, 0.75, 0.2, -0.15], [-0.2, 0.75, 0.3, 0.55, 0.4, 0.4], [0.45, 0.6, 0.45, 0.5, 0.6, -0.6], [-0.55, 0.42, 0.6, 0.42, 0.7, 0.3], [0.02, 0.8, -0.35, 0.5, -0.5, 0.1], [0.8, 0.42, 0.5, 0.36, 0.5, -0.7]] as const) k.cone(0.13, h, 5, x > 0.1 ? '#ff9a4a' : '#e0703a', { p: [x, y, z], r: [a, 0, b] }).cone(0.07, h * 0.6, 4, '#ffd08a', { p: [x + 0.13, y - 0.05, z + 0.06], r: [a + 0.2, 0, b - 0.3] }); return k.build() }
 const scrapGeo = () => new Kit().box(1.2, 0.07, 0.8, '#8a5a3f', { p: [0, 0.22, 0], r: [0.25, 0.4, 0.3] }).box(0.8, 0.06, 0.65, '#5f7480', { p: [0.4, 0.34, 0.3], r: [-0.3, 1, 0.42] }).cyl(0.22, 0.22, 0.75, 8, '#a5543c', { p: [-0.45, 0.24, 0.2], r: [1.4, 0, 0.4] }).cyl(0.35, 0.35, 0.09, 8, '#6b7c86', { p: [0.1, 0.42, -0.4], r: [1, 0.3, 0] }).box(0.09, 0.09, 1.5, '#74523f', { p: [0.1, 0.3, 0.1], r: [0.35, 0.8, 0] }).build()
 const driftGeo = () => new Kit().log([-0.95, 0.14, 0], [0.9, 0.17, 0.15], 0.16, '#b59b78', 6).log([-0.5, 0.13, 0.42], [0.75, 0.12, -0.3], 0.1, '#c6ad88', 5).log([0.3, 0.18, 0.1], [0.65, 0.6, 0.25], 0.05, '#b59b78', 4).build()
 const stumpGeo = () => new Kit().cyl(0.23, 0.29, 0.34, 7, '#6f5138', { p: [0, 0.17, 0] }).cyl(0.2, 0.2, 0.03, 7, '#d3a877', { p: [0, 0.35, 0] }).build()
@@ -86,7 +88,7 @@ export class Flora {
     }
     const geos: Record<string, [THREE.BufferGeometry, THREE.Material]> = {
       palm0: [palmGeo(0).g, leaf], palm1: [palmGeo(1).g, leaf], tree0: [treeGeo(0), leaf], tree1: [treeGeo(1), leaf], tree2: [treeGeo(2), leaf],
-      bush: [bushGeo(), leaf], reed: [reedGeo(), grass], herb: [herbGeo(), grass], rock: [rockGeo(), stiff], scrap: [scrapGeo(), stiff], drift: [driftGeo(), stiff],
+      bush: [bushGeo(), leaf], reed: [reedGeo(), grass], herb: [herbGeo(), grass], rock: [rockGeo(), stiff], vein: [veinGeo(), stiff], scrap: [scrapGeo(), stiff], drift: [driftGeo(), stiff],
     }
     for (const [key, list] of Object.entries(by)) {
       if (key === 'fish') { this.fishN = list; continue }
@@ -148,6 +150,7 @@ export class Flora {
     if (n.dead > 0) return 0
     if (n.type === 'tree') return 0.8 + 0.35 * ((n.id * 7) % 10) / 10
     if (n.type === 'palm') return 0.85 + ((n.id * 3) % 10) / 30
+    if (n.type === 'vein') return 0.6 + 0.55 * (n.amt / n.max)
     if (n.type === 'rock' || n.type === 'scrap') return n.amt < 0.3 ? 0.18 : 0.55 + 0.6 * (n.amt / n.max)
     if (n.type === 'drift') return n.amt < 0.2 ? 0 : 0.6 + 0.4 * (n.amt / n.max)
     if (n.type === 'reed' || n.type === 'herb') return 0.35 + 0.75 * (n.amt / n.max)

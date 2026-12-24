@@ -278,6 +278,12 @@ export class Island {
     return this.cellPos(best)
   }
 
+  /** 朝海的方向：码头、海堤盖下去时默认就对着浪 */
+  seaward(x: number, z: number): number {
+    let best = 0, bv = 1e9
+    for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2; let v = 0; for (const r of [2.5, 4.5, 7, 10]) v += this.height(x + Math.sin(a) * r, z + Math.cos(a) * r); if (v < bv) { bv = v; best = a } }
+    return best
+  }
   /** 山顶的火山口 */
   crater(): { x: number; z: number; y: number } {
     let b = 0; for (let i = 1; i < HN * HN; i++) if (this.h[i] > this.h[b]) b = i

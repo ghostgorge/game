@@ -179,7 +179,7 @@ export const confirmPlace = () => stage.confirmPlace()
 export const cancelPlace = () => { stage.endPlace(); touch() }
 export const rotatePlace = () => stage.rotatePlace()
 export function demolish(id: number) { game.demolish(id); ui.sel = null; sound.play('crash'); selectRing() }
-export const upgradeBeacon = () => say(game.upgradeBeacon(), '开始加高信标')
+export const upgrade = (id: number) => { const ok = say(game.upgrade(id)); if (ok) { sound.play('place'); if (!game.alive().some(q => q.job === 'craft')) toast('还差一位工匠去施工') } return ok }
 export const feast = () => say(game.feast())
 export const refuge = () => say(game.toggleRefuge())
 export function choose(i: number) { const out = game.choose(i); if (!out && game.s.event) return; sound.play('tap'); ui.outcome = out; touch() }

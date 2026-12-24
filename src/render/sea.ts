@@ -3,25 +3,26 @@ import type { Island } from '../core/island.ts'
 import { depthTexture } from './terrain.ts'
 
 const VERT = `
-uniform float uTime; uniform float uWave; varying vec3 vW; varying float vH;
+uniform float uTime; uniform float uWave; uniform float uLvl; varying vec3 vW; varying float vH;
 float wv(vec2 p){ return sin(p.x*.23+uTime*.9)*.5+sin(p.y*.31-uTime*.7+p.x*.11)*.35+sin((p.x+p.y)*.13+uTime*.5)*.6; }
 void main(){
   vec4 w = modelMatrix*vec4(position,1.);
   float far = smoothstep(20.,90.,length(w.xz));
-  vH = wv(w.xz); w.y += vH*uWave*(.12+far*.5);
+  vH = wv(w.xz); w.y += vH*uWave*(.12+far*.5)+uLvl;
   vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w;
 }`
 const FRAG = `
 precision highp float;
-uniform float uTime; uniform sampler2D uDepth; uniform vec3 uLight; uniform vec3 uSun; uniform vec3 uSunDir; uniform vec3 uFog; uniform float uFogFar; uniform float uStorm; uniform float uNight;
+uniform float uTime; uniform sampler2D uDepth; uniform vec3 uLight; uniform vec3 uSun; uniform vec3 uSunDir; uniform vec3 uFog; uniform float uFogFar; uniform float uStorm; uniform float uNight; uniform float uLvl;
 varying vec3 vW; varying float vH;
 float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y); }
 void main(){
   vec2 uv = vW.xz/160.+.5;
   float inside = step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
-  float y = mix(-8., texture2D(uDepth, uv*(160./161.)+.5/161.).r*12.-8., inside);
-  float d = max(0., -y);
+  float tx = texture2D(uDepth, uv*(160./161.)+.5/161.).r;
+  float y = mix(-8., tx>.99 ? 40. : tx*12.-8., inside);
+  float d = max(0., uLvl-y);
   // 近岸青绿 → 深海蓝，三段配色
   vec3 c = mix(vec3(.55,.93,.83), vec3(.13,.70,.74), smoothstep(.05,1.5,d));
   c = mix(c, vec3(.05,.44,.62), smoothstep(1.2,4.2,d));
@@ -57,7 +58,7 @@ export class Sea {
   constructor(isl: Island) {
     this.u = {
       uTime: { value: 0 }, uWave: { value: 0.5 }, uDepth: { value: depthTexture(isl) }, uLight: { value: new THREE.Color(1, 1, 1) }, uSun: { value: new THREE.Color(1, 1, 1) },
-      uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uFog: { value: new THREE.Color('#bfe3ea') }, uFogFar: { value: 420 }, uStorm: { value: 0 }, uNight: { value: 0 },
+      uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uFog: { value: new THREE.Color('#bfe3ea') }, uFogFar: { value: 420 }, uStorm: { value: 0 }, uNight: { value: 0 }, uLvl: { value: 0 },
     }
     const g = new THREE.PlaneGeometry(1300, 1300, 170, 170); g.rotateX(-Math.PI / 2)
     // 近处网格更密：把顶点往中心收

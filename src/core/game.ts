@@ -22,6 +22,8 @@ const hyp = Math.hypot
 export interface SiteNote { label: string; good: boolean }
 export interface NewGameOpts { seedText: string; difficulty: Difficulty; team: string[]; mode?: Mode; traits?: string[] }
 export interface Need { label: string; now: number; need: number; ok: boolean }
+/** 围墙：半径、门洞数、半个门洞的宽度（米） */
+export const WALL = { r: 13, gates: 6, half: 1.35 }
 
 export class Game {
   s: State
@@ -422,7 +424,7 @@ export class Game {
   exposure(x: number, z: number) { return 1.28 - this.isl.lee[this.isl.cellOf(x, z)] * 0.85 }
   private nearestOf(type: BuildingId, x: number, z: number) { let m = 1e9; for (const b of this.s.buildings) if (b.type === type) m = Math.min(m, hyp(b.x - x, b.z - z)); return m }
   unlocked(type: BuildingId) { const d = BUILDINGS[type]; return (!d.tech || this.has(d.tech)) && (d.era ?? 0) <= this.era }
-  place(type: BuildingId, x: number, z: number, rot = 0): string | null {
+  place(type: BuildingId, x: number, z: number, rot = this.restRot(type, x, z)): string | null {
     const d = BUILDINGS[type]
     if (!this.unlocked(type)) return d.tech && !this.has(d.tech) ? '还没学会' : `升格成${ERAS[d.era ?? 0].name}以后才能盖`
     if (d.max && this.s.buildings.filter(b => b.type === type).length >= d.max) return `最多 ${d.max} 座`
@@ -491,6 +493,20 @@ export class Game {
     for (const p of this.s.people) { const t = p.task.k === 'goto' ? p.task.then : p.task; if ('b' in t && t.b === b.id) p.task = { k: 'idle' } }
     this.syncBuildings()
   }
+  /** 没有特意转过方向时的朝向：码头和海堤对着海，其余的门朝篝火 */
+  restRot(type: BuildingId, x: number, z: number) {
+    if (type === 'dock' || type === 'seawall' || type === 'trap') return this.isl.seaward(x, z)
+    if (type === 'fire' || type === 'fence' || type === 'garden' || !this.s.buildings.some(b => b.type === 'fire')) return 0
+    const f = this.firePos()
+    return Math.round(Math.atan2(f.x - x, f.z - z) / (Math.PI / 4)) * (Math.PI / 4)
+  }
+  /** 围墙在这里要不要断开：门洞、道路、水面、房子和树都让开。模型和通行判断共用 */
+  wallGap(x: number, z: number): boolean {
+    const I = this.isl, c = I.cellOf(x, z)
+    if (I.height(x, z) < 0.12 || I.road.has(c)) return true
+    if (this.s.buildings.some(b => b.type !== 'fence' && hyp(b.x - x, b.z - z) < BUILDINGS[b.type].size * 0.5 + 0.55)) return true
+    return this.s.nodes.some(n => n.type !== 'fish' && n.type !== 'boar' && n.type !== 'drift' && !n.well && hyp(n.x - x, n.z - z) < 0.75)
+  }
   /** 建筑挨了一下。升过级的先塌一层，不会一下子回到平地 */
   damage(b: Building, dmg: number, how: string): 'ok' | 'drop' | 'gone' {
     if (b.type === 'fire') return 'ok'
@@ -526,6 +542,12 @@ export class Game {
       if (b.type === 'fence' || b.type === 'garden' || b.type === 'trap' || b.type === 'dock' || b.type === 'seawall') continue
       const r = BUILDINGS[b.type].size * (b.type === 'fire' ? 0.2 : 0.42)
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) cells.add(I.cellOf(b.x + i * r, b.z + j * r))
+    }
+    // 木栅墙和石墙真的会挡路，只能从门洞或大路进出
+    const wall = s.buildings.find(b => b.type === 'fence' && this.lv(b) >= 2)
+    if (wall) for (let i = 0; i < 120; i++) {
+      const a = (i / 120) * Math.PI * 2, w = Math.PI * 2 / WALL.gates, q = ((a % w) + w) % w, x = wall.x + Math.cos(a) * WALL.r, z = wall.z + Math.sin(a) * WALL.r
+      if (Math.min(q, w - q) * WALL.r > WALL.half + 0.9 && !this.wallGap(x, z)) cells.add(I.cellOf(x, z))
     }
     I.setBlocked(cells)
     // 睡空地：脚朝火、头朝外，一人一格，绕开房子、水和圆木

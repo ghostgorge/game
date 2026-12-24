@@ -74,7 +74,7 @@ export class Kit {
 export const shared = {
   uTime: { value: 0 },
   uWind: { value: 0.3 },
-  uMask: { value: null as THREE.Texture | null }, // r = 踩踏程度，g = 已探明
+  uMask: { value: null as THREE.Texture | null }, // r = 踩踏程度，g = 已探明，b = 铺好的路
   uMist: { value: new THREE.Color('#b9cdd0') },
   uWet: { value: 0 },
 }
@@ -114,6 +114,13 @@ export function patch<T extends THREE.Material>(m: T, o: PatchOpts = {}, extra: 
         ${o.terrain ? `{
           float tr = smoothstep(0.16, 0.6, isl.r) * step(0.05, vIsl.y);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.60, 0.44, 0.25), tr * 0.72);
+          float rd = smoothstep(0.3, 0.52, isl.b);
+          if (rd > 0.01) { // 铺石路：碎石底上嵌着大小不一的石板
+            vec2 q = vIsl.xz * 1.55, ip = floor(q), fp = fract(q); float d1 = 9.0, d2 = 9.0, hs = 0.0;
+            for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 n = vec2(float(i), float(j)), o = fract(sin(vec2(dot(ip + n, vec2(127.1, 311.7)), dot(ip + n, vec2(269.5, 183.3)))) * 43758.5453) * 0.7 + 0.15; float dd = length(n + o - fp); if (dd < d1) { d2 = d1; d1 = dd; hs = o.x; } else if (dd < d2) d2 = dd; }
+            vec3 slab = mix(vec3(0.44, 0.43, 0.41), vec3(0.60, 0.58, 0.54), hs);
+            diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.27, 0.22, 0.16), slab, smoothstep(0.05, 0.13, d2 - d1)), rd);
+          }
           float shore = smoothstep(0.42, 0.0, vIsl.y);
           diffuseColor.rgb *= 1.0 - shore * 0.18 - uWet * 0.13;
           vec4 ov = texture2D(uOver, vIsl.xz / 160.0 + 0.5);
