@@ -48,6 +48,7 @@ const tense = computed(() => { const t = G().tension; return { t, w: t > 60 ? '�
   </div>
   <div v-else class="pbody">
     <div v-if="civ" class="gsum"><Icon n="trophy" :s="30" /><div><b>文明分 {{ civ.score }}</b><p>{{ civ.parts.map(p => `${p.label} ${p.got}`).join('，') }}</p></div></div>
+    <template v-if="g.cycle"><h3>第 {{ g.cycle + 1 }} 轮<small>每过六十天再难一截</small></h3><div class="twists"><div class="bad"><b>岛被用久了</b><span>吃喝 +{{ Math.round(T.cycleEat * g.cycle * 100) }}%，野外产量 −{{ Math.round(Math.min(0.35, T.cycleWear * g.cycle) * 100) }}%，灾害 +{{ 22 * g.cycle }}%。靠据点、出海和更高级的建筑补回来</span></div></div></template>
     <h3>岛的脾气</h3><div class="twists"><div v-for="t in g.s.traits" :key="t" :class="TRAITS[t].tag"><b>{{ TRAITS[t].name }}</b><span>{{ TRAITS[t].desc }}</span></div><p v-if="!g.s.traits.length" class="hint">这是一份老存档，那时候的岛还没有脾气。</p></div>
     <h3>立过的约<small>每次升格立一条</small></h3><div class="twists"><div v-for="c in g.s.charters" :key="c" :class="CHARTERS[c].tag"><b>{{ CHARTERS[c].name }}</b><span>{{ CHARTERS[c].desc }}</span></div><p v-if="!g.s.charters.length" class="hint">把营地升成村落，就能立下第一条约。<button class="link" @click="openBuilding('fire')">看升格条件</button></p></div>
     <h3>探明的地方带来的好处</h3><div class="twists"><template v-for="(r, id) in REGIONS" :key="id"><div v-if="r.perk && g.regionOpen(id)" class="good"><b>{{ r.perk.name }}</b><span>{{ r.name }}：{{ r.perk.desc }}</span></div></template></div>

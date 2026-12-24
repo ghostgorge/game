@@ -97,13 +97,15 @@ export function resolveStrike(g: Game): StrikeReport | null {
   const r: StrikeReport = { id: d.id, day: g.day, sev: d.sev, title: '', text: '', factors: [], losses: [] }
   const F = (label: string, val: string, good: boolean) => r.factors.push({ label, val, good })
   const how = { quake: '在地震里倒了', tsunami: '被浪卷走了', eruption: '被熔岩和火山弹砸中', beasts: '被兽群撞塌了' }[d.id], smash = (b: Building, dmg: number) => g.damage(b, dmg, how) === 'gone'
-  const before = s.buildings.length, lvls = s.buildings.reduce((a, b) => a + b.lvl, 0)
+  const before = s.buildings.length, lvls = s.buildings.reduce((a, b) => a + b.lvl, 0), hp = new Map(s.buildings.map(b => [b.id, b.hp]))
   const scale = (1 + g.cycle * 0.22) * (s.difficulty === 'easy' ? 0.7 : s.difficulty === 'hard' ? 1.15 : 1)
   const mercy = g.m('disaster')
   if (mercy !== 1) F(mercy < 1 ? '岛的脾气与立约' : '岛的脾气', pc(mercy), mercy < 1)
   const hit = (d.id === 'quake' ? quake : d.id === 'tsunami' ? tsunami : d.id === 'eruption' ? eruption : beasts)(g, d, scale * mercy, F, r, smash)
   r.title = hit.title; r.text = hit.text
   const gone = before - s.buildings.length, drop = lvls - s.buildings.reduce((a, b) => a + b.lvl, 0)
+  const worn = s.buildings.filter(b => b.type !== 'fire' && b.hp < (hp.get(b.id) ?? 0) - 10).length
+  if (worn) r.losses.unshift(`${worn} 座建筑受损`)
   if (gone) r.losses.unshift(`${gone} 座建筑没了`)
   else if (drop > 0) r.losses.unshift(`${drop} 座建筑塌掉一层`)
   if (!r.losses.length) r.losses.push('几乎没有损失')

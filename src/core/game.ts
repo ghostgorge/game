@@ -102,6 +102,8 @@ export class Game {
   get dayInCycle() { return this.day - this.cycle * DAYS }
   /** 伤害系数：难度 × 章节 × 岛的脾气。无尽模式每多一轮再加一截 */
   get harm() { return this.diff.harm * (this.cycle ? 2.1 + T.cycleHarm * this.cycle : T.phaseHarm[Math.min(3, this.phaseIdx)]) * this.m('harm') }
+  /** 岛被用得越久越薄：无尽模式逐轮减产 */
+  get landK() { return this.diff.yield * Math.max(0.65, 1 - T.cycleWear * this.cycle) }
   /** 攒下的劳累，上限 T.strainMax。赶工一天 +1，标准工时每天还 0.7，轻松每天还 2 */
   get strain() { return this.s.flags.strain ?? 0 }
   get phaseIdx() { return clamp(Math.floor((this.day - 1) / PHASE_LEN), 0, this.s.phases.length - 1) }
@@ -199,7 +201,7 @@ export class Game {
   beaconLevel() { return this.best('beacon') }
   foodSat() { let n = 0; for (const f of FOODS) n += this.s.stock[f] * T.food[f]; return n }
   foodTotal() { let n = 0; for (const f of FOODS) n += this.s.stock[f]; return n }
-  needOf(p: Person) { return (p.id === 'man' ? 0.7 : 1) * this.diff.need * this.m('eat') }
+  needOf(p: Person) { return (p.id === 'man' ? 0.7 : 1) * this.diff.need * (1 + T.cycleEat * this.cycle) * this.m('eat') }
   /** 存量还能撑几天：HUD 上最重要的两个数字 */
   foodDays() { const n = this.alive().reduce((a, p) => a + this.needOf(p), 0); return n ? this.foodSat() / (n * 44 * RATIONS[this.s.policies.ration].mult) : 99 }
   waterDays() { const n = this.alive().reduce((a, p) => a + this.needOf(p), 0); return n ? this.s.stock.water / (n * 2.9 * (this.phase === 'dry' ? 1.2 : 1)) : 99 }
@@ -629,7 +631,7 @@ export class Game {
       if (!this.lv(b)) continue
       if (b.type === 'collector') { const n = (T.collector * w.rain + (w.rain ? 0 : T.dew * (this.phase === 'dry' ? 0.3 : 1))) * this.val(b, 'rain') * this.m('water') * (this.ashy ? 0.4 : 1); s.stock.water = Math.min(this.capOf('water'), s.stock.water + n); s.report.gained.water = (s.report.gained.water ?? 0) + n }
       if (b.type === 'trap') {
-        if (!this.stormy) b.store = Math.min(30, b.store + (T.trapDay / 24) * b.mult * this.diff.yield * this.val(b, 'fish') * Math.sqrt(this.m('fish')))
+        if (!this.stormy) b.store = Math.min(30, b.store + (T.trapDay / 24) * b.mult * this.landK * this.val(b, 'fish') * Math.sqrt(this.m('fish')))
         if (h === 6 && b.store >= 1) { this.gain('fish', Math.floor(b.store), b.x, b.z); b.store %= 1 }
       }
       if (b.type === 'garden' && b.t < 1) {
@@ -1166,7 +1168,7 @@ export class Game {
     return T.carry * (this.has('baskets') ? 1.5 : 1) * (res === 'water' && this.has('pots') ? 1.75 : 1) * (heavy ? this.bestVal('garage', 'haul') || 1 : 1)
   }
   yieldK(p: Person, n: ResNode): number {
-    let k = this.diff.yield * (this.has('iron') ? 1.2 : 1) * (this.has('steel') ? 1.25 : 1) * this.m('all') * (1 + this.mastery * 0.02)
+    let k = this.landK * (this.has('iron') ? 1.2 : 1) * (this.has('steel') ? 1.25 : 1) * this.m('all') * (1 + this.mastery * 0.02)
     const res = NODES[n.type].res!
     k *= n.type === 'boar' ? this.m('hunt') : this.m(res)
     if (n.type === 'fish') k *= Math.pow(clamp(n.amt / n.max, 0, 1), 0.7) * 1.15 * (this.has('net') ? 1.45 : 1) * (this.wx.rain > 0.8 ? 0.7 : 1) * ((this.s.flags.shark ?? 0) > this.s.t ? 0.5 : 1) * (p.id === 'gu' ? 1.25 : 1)
@@ -1385,7 +1387,7 @@ export class Game {
       if (ripe || (field && field.store < 0.6 && !this.stormy)) {
         if (!to(field, 1.4, { k: 'tend', b: field.id })) return
         const e = work('gather')
-        if (field.t >= 1) { const y = Math.round(this.cropOf(field.mult) * this.val(field, 'crop') * this.diff.yield); this.count('harvests'); this.gain('veg', y, field.x, field.z); this.say(`收了一茬芋头：${y} 份`, 'good'); field.t = 0; field.store = 0.4 }
+        if (field.t >= 1) { const y = Math.round(this.cropOf(field.mult) * this.val(field, 'crop') * this.landK); this.count('harvests'); this.gain('veg', y, field.x, field.z); this.say(`收了一茬芋头：${y} 份`, 'good'); field.t = 0; field.store = 0.4 }
         else field.store = Math.min(1, field.store + 0.55 * e * dt)
         return
       }

@@ -19,7 +19,7 @@ export function advise(g: Game): Advice[] {
   else if (wd < 2) add('water', 'warn', `淡水只够 ${wd.toFixed(1)} 天`, { k: 'people' })
   if (fd < 1) add('food', 'bad', '食物不够撑过今天', { k: 'people' })
   else if (fd < 2) add('food', 'warn', `食物只够 ${fd.toFixed(1)} 天`, { k: 'people' })
-  if (s.fireOut && g.weatherId !== 'typhoon') add('fire', 'bad', '火灭了：没有木材', { k: 'people' })
+  if (s.fireOut && g.weatherId !== 'typhoon') add('fire', 'bad', s.stock.wood < 3 ? '火灭了：没有木材' : '火灭了，过一会儿会重新点上', { k: 'people' })
   else if (s.stock.wood < 5) add('fire', 'warn', '柴火快烧完了', { k: 'people' })
   const next = s.weather.findIndex((w, i) => i >= g.day && w.seen && (w.id === 'storm' || w.id === 'typhoon') && i < g.day + 6)
   if (next >= 0) { const dd = next + 1 - g.day; add('storm', dd <= 2 ? 'warn' : 'plain', `${dd === 1 ? '明天' : dd + ' 天后'}有${s.weather[next].id === 'typhoon' ? '台风' : '风暴'}${g.beds() < n ? `，还有 ${n - g.beds()} 人没有铺位` : ''}`, { k: 'build', id: g.unlocked('hut') ? 'hut' : 'leanto' }) }

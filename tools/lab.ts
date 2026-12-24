@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { PROFILES, runBot } from '../src/core/bot.ts'
 import type { Profile } from '../src/core/bot.ts'
 import { T } from '../src/core/config.ts'
+import { DIFFS } from '../src/core/data/defs.ts'
 import { DEFAULT_TEAM, PEOPLE_IDS } from '../src/core/data/people.ts'
 import { evaluate } from '../src/core/ending.ts'
 import { Game } from '../src/core/game.ts'
@@ -22,6 +23,8 @@ function play({ profile, i, diff, set, mode, days }: Job): Row {
   const undo: (() => void)[] = []
   for (const [name, v] of set ?? []) {
     if (name.startsWith('policy.')) pf = { ...pf, lock: { ...pf.lock, [name.slice(7)]: v } }
+    else if (name.startsWith('bot.')) pf = { ...pf, [name.slice(4)]: v }
+    else if (name.startsWith('diff.')) { const t = DIFFS[diff] as unknown as Record<string, number>, k = name.slice(5), old = t[k]; t[k] = v; undo.push(() => { t[k] = old }) }
     else { const t = T as unknown as Record<string, number>, old = t[name]; t[name] = v; undo.push(() => { t[name] = old }) }
   }
   const team = i % 3 === 0 ? DEFAULT_TEAM : [...PEOPLE_IDS].sort((a, b) => ((a.charCodeAt(0) * (i + 3) * 31) % 17) - ((b.charCodeAt(0) * (i + 3) * 31) % 17)).slice(0, 5)

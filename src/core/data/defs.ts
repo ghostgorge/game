@@ -148,8 +148,8 @@ export const FIRES = [
 ]
 export const DIFFS = {
   easy: { name: '悠闲', desc: '资源多、伤病轻，适合看风景和故事', need: 0.85, yield: 1.2, harm: 0.6, start: 1.5 },
-  normal: { name: '标准', desc: '会饿、会吵、会受伤，但总有办法', need: 1.05, yield: 0.96, harm: 1, start: 1 },
-  hard: { name: '硬核', desc: '岛不会对你客气', need: 1.11, yield: 0.885, harm: 1.4, start: 0.8 },
+  normal: { name: '标准', desc: '会饿、会吵、会受伤，但总有办法', need: 1.07, yield: 0.95, harm: 1.15, start: 1 },
+  hard: { name: '硬核', desc: '岛不会对你客气', need: 1.13, yield: 0.885, harm: 1.5, start: 0.8 },
 } as const
 
 /** phase 0–3 对应第一轮的四章；phase 4 是无尽模式以后每一章都能追的长线念想 */

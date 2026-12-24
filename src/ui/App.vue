@@ -57,7 +57,7 @@ const hud = computed(() => !ui.show)
       <TechPanel v-if="hud && ui.panel === 'tech'" />
       <StrikeShow v-if="ui.show" />
       <Report v-if="hud && ui.report && !G().s.event && !ui.chapter" />
-      <div class="toasts" aria-live="polite"><TransitionGroup name="toast"><p v-for="t in ui.toasts" :key="t.id" :class="t.tone">{{ t.text }}</p></TransitionGroup></div>
+      <div v-show="hud" class="toasts" aria-live="polite"><TransitionGroup name="toast"><p v-for="t in ui.toasts" :key="t.id" :class="t.tone">{{ t.text }}</p></TransitionGroup></div>
       <template v-if="hud"><Chapter v-if="ui.chapter" />
       <Tally v-else-if="ui.tally" />
       <EraCard v-else-if="ui.era" />

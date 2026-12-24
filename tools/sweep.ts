@@ -2,6 +2,8 @@
  * 控制变量实验：只拨动一个数，其余全部不变（种子、队伍、打法都配对），看结果怎么变。
  * 用法：npm run sweep -- <变量> <值,值,...> [打法=steady] [每组局数=12] [难度=normal] [同时固定的其他变量，如 policy.hours=2 ...]
  *   变量可以是 config.ts 里 T 的任意数值，例如 exploreRisk 0.5,1.5,3
+ *   bot.explore 改机器人派人探索的积极程度（0 = 从不探索）
+ *   diff.need / diff.yield / diff.harm / diff.start 改当前难度的系数
  *   也可以锁定一根全局控制杆：policy.ration / policy.hours / policy.fire / policy.watch
  */
 import { T } from '../src/core/config.ts'
@@ -10,7 +12,7 @@ import { mean, pct, run } from './lab.ts'
 
 const [name, list, profile = 'steady', n = '12', diff = 'normal', ...fixed] = process.argv.slice(2)
 const base = (T as unknown as Record<string, unknown>)[name ?? '']
-if (!name || !list || !(name.startsWith('policy.') || typeof base === 'number')) {
+if (!name || !list || !(name.startsWith('policy.') || name.startsWith('diff.') || name.startsWith('bot.') || typeof base === 'number')) {
   console.log('用法：npm run sweep -- <变量> <值,值,...> [打法] [局数] [难度]\n可用变量：policy.ration policy.hours policy.fire policy.watch ' + Object.entries(T).filter(([, v]) => typeof v === 'number').map(([k, v]) => `${k}(${v})`).join(' '))
   process.exit(1)
 }
