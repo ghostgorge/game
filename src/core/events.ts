@@ -1,18 +1,21 @@
 import type { Game } from './game.ts'
-import type { Person } from './types.ts'
+import type { HazardId, Person } from './types.ts'
 import { chance, irange, range, weighted } from './rng.ts'
 import { PEOPLE } from './data/people.ts'
+import { MORE } from './events2.ts'
 
 export interface Ctx { g: Game; who: Person[]; data: Record<string, number | string> }
 /** hint 是可读性的关键：把可能的后果说清楚方向，但不说死数值 */
 export interface Choice { label: string; hint: string; need?: () => boolean; run: () => string }
 export interface EventDef {
   title: string
-  art: 'sea' | 'camp' | 'jungle' | 'people' | 'night' | 'fire' | 'storm' | 'sick' | 'ship'
+  art: 'sea' | 'camp' | 'jungle' | 'people' | 'night' | 'fire' | 'storm' | 'sick' | 'ship' | 'quake' | 'wave' | 'volcano' | 'beast' | 'cove' | 'town' | 'ore'
+  omen?: HazardId // 灾害前兆：界面会附上眼下的防范情况
   w: (g: Game) => number // 0 = 当前不会发生
   once?: boolean
   gap?: number // 同一事件的最短间隔天数
   who?: (g: Game) => Person[] | null
+  init?: (g: Game) => Record<string, number | string> // 触发时掷一次骰子存进 data；choices 会反复求值，不能在里面随机
   text: (c: Ctx) => string
   choices: (c: Ctx) => Choice[]
 }
@@ -36,7 +39,7 @@ export const EVENTS: Record<string, EventDef> = {
     ],
   },
   stranger: {
-    title: '海上漂来一个人', art: 'sea', gap: 11, w: g => (g.s.reserve.length && g.day >= 5 && g.day <= 44 && g.alive().length < 8 ? 1.9 : 0),
+    title: '海上漂来一个人', art: 'sea', gap: 11, w: g => (g.s.reserve.length && g.day >= 5 && g.day <= 44 && g.alive().length < g.room() ? 1.9 : 0),
     text: ({ g }) => { const id = g.s.reserve[0]; const d = PEOPLE[id]; return `一块舱门板随着潮水漂近，上面趴着一个人，还有气。\n是${d.name}——同一条船上的${d.role}，${d.age} 岁。` },
     choices: ({ g }) => {
       const id = g.s.reserve[0], d = PEOPLE[id]
@@ -119,7 +122,7 @@ export const EVENTS: Record<string, EventDef> = {
     title: '老鼠', art: 'camp', gap: 10, w: g => (g.foodTotal() > 45 ? 1.8 : 0),
     text: ({ g }) => `存粮多了，老鼠也跟着来了。${g.foodTotal() > 70 ? '粮堆底下已经有了一整个家族。' : '夜里能听见它们在咬绳子。'}`,
     choices: ({ g }) => [
-      { label: '搭架子把食物吊起来', hint: '−8 木材 −6 纤维，根治', need: () => S(g).wood >= 8 && S(g).fiber >= 6, run: () => { g.use('wood', 8); g.use('fiber', 6); g.s.eventLog.rats = 60; return '食物都离了地。老鼠仰着头看了两晚，搬走了。' } },
+      { label: '搭架子把食物吊起来', hint: '−8 木材 −6 纤维，根治', need: () => S(g).wood >= 8 && S(g).fiber >= 6, run: () => { g.use('wood', 8); g.use('fiber', 6); g.s.eventLog.rats = g.day + 60; return '食物都离了地。老鼠仰着头看了两晚，搬走了。' } },
       { label: '趁早多吃一点', hint: '损失 15% 存粮，心情略好', run: () => { for (const f of ['fruit', 'fish', 'meat', 'veg', 'meal', 'ration'] as const) S(g)[f] *= 0.85; g.mood(null, '敞开吃了一顿', 5, 2); return '与其喂老鼠，不如喂自己。' } },
       { label: '随它去', hint: '损失约三成，可能有人生病', run: () => { for (const f of ['fruit', 'fish', 'meat', 'veg', 'meal'] as const) S(g)[f] *= 0.7; const p = g.pickPeople(1)[0]; if (p && chance(g.s, 0.4)) g.ail(p, 'fever', 40); return '第二天早上，袋子轻了一大截。' } },
     ],
@@ -274,6 +277,8 @@ export const EVENTS: Record<string, EventDef> = {
   },
 }
 
+Object.assign(EVENTS, MORE)
+
 function burn(g: Game, k: number) {
   for (const n of g.s.nodes) {
     if (!['jungle', 'spring'].includes(n.region) || !['tree', 'bush', 'reed'].includes(n.type)) continue
@@ -285,7 +290,7 @@ export function fireEvent(g: Game, id: string, who?: string[]): boolean {
   const d = EVENTS[id]
   let ppl = who?.map(w => g.person(w)).filter((p): p is Person => !!p?.alive) ?? null
   if (!ppl && d.who) { ppl = d.who(g); if (!ppl?.length) return false }
-  g.s.event = { id, who: (ppl ?? []).map(p => p.id), data: {} }
+  g.s.event = { id, who: (ppl ?? []).map(p => p.id), data: d.init?.(g) ?? {} }
   g.s.eventLog[id] = g.day
   g.fx.push({ k: 'sound', id: 'event' })
   return true
@@ -295,12 +300,12 @@ export function fireEvent(g: Game, id: string, who?: string[]): boolean {
 export function tryDailyEvent(g: Game) {
   const s = g.s, day = g.day
   if (!g.alive().length) return
-  if (s.weather[day]?.id === 'typhoon' && s.weather[day - 1].id !== 'typhoon') { fireEvent(g, 'eve'); return }
-  if (day === 58) { fireEvent(g, 'horizon'); return }
+  if (s.weather[day]?.id === 'typhoon' && s.weather[day - 1].id !== 'typhoon' && !s.flags.refuge) { fireEvent(g, 'eve'); return }
+  if (g.dayInCycle === 58) { fireEvent(g, 'horizon'); return }
   const q = s.queue.find(q => q.day <= day)
   if (q && !g.stormy) { s.queue = s.queue.filter(x => x !== q); if (fireEvent(g, q.id, q.who)) return }
-  if (day < 3 || g.stormy || day > 57) return
-  if (!chance(s, 0.3 + 0.16 * (day - s.lastEventDay - 1))) return
+  if (day < 3 || g.stormy || g.dayInCycle > 57) return
+  if (!chance(s, 0.36 + 0.16 * (day - s.lastEventDay - 1))) return
   const pool = Object.keys(EVENTS).filter(id => {
     const d = EVENTS[id], last = s.eventLog[id]
     return !(last !== undefined && (d.once || day - last < (d.gap ?? 8)))

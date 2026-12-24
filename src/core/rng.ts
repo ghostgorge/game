@@ -47,3 +47,8 @@ export function makeNoise(seed: number) {
   }
   return { n2, fbm }
 }
+export function shuffle<T>(h: RngHolder, arr: readonly T[]): T[] {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand(h) * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
+  return a
+}

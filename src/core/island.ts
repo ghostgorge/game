@@ -29,6 +29,8 @@ export class Island {
   private fields = new Map<number, Float32Array>()
   private blocked = new Set<number>()
   trailRef: number[] | null = null
+  road = new Set<number>() // 已铺好的路
+  roadCost = 0.67 // 走路上一格的代价，车越好越低
 
   constructor(seed: number) {
     this.seed = seed
@@ -74,6 +76,7 @@ export class Island {
     flat(10, -13, 9, 7.5, 0.7)
     flat(45, -12, 13, 5.2, 0.95)
     flat(26, -39, 13, 5.6, 0.95)
+    flat(-5, -46, 11, 1.7, 0.92)
     // 通往沉船礁的沙嘴
     const t = clamp(((x - 14) * 20 + (z - 38) * 6) / 436, 0, 1)
     const sd = Math.hypot(x - (14 + 20 * t), z - (38 + 6 * t))
@@ -179,7 +182,20 @@ export class Island {
     return best
   }
 
-  setBlocked(cells: Iterable<number>) { this.blocked = new Set(cells); this.refresh() }
+  private stamp = ''
+  setBlocked(cells: Set<number>) {
+    // 只有障碍或道路真的变了才清缓存：升级、完工都会走到这里，寻路又是全局最热的函数
+    let h = cells.size * 31 + this.road.size * 7919; for (const c of cells) h = (h + Math.imul(c, 2654435761)) | 0
+    const k = h + '/' + this.roadCost
+    this.blocked = cells
+    if (k !== this.stamp) { this.stamp = k; this.refresh() }
+  }
+  /** 两点之间能不能直接走过去：短距离不必动用寻路场 */
+  clear(x0: number, z0: number, x1: number, z1: number): boolean {
+    const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.8)
+    for (let i = 1; i < n; i++) { const c = this.cellOf(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n); if (!this.walk[c] || this.blocked.has(c)) return false }
+    return true
+  }
   /** 小路被踩出来后代价会变，隔一阵清一次缓存 */
   refresh() { this.fields.clear(); this.costs = null }
 
@@ -187,7 +203,7 @@ export class Island {
   private costMap(): Float32Array {
     if (this.costs) return this.costs
     const m = new Float32Array(G * G)
-    for (let c = 0; c < G * G; c++) m[c] = CELL * (1 - (this.trailRef ? 0.3 * (this.trailRef[c] ?? 0) / 255 : 0) + (this.blocked.has(c) ? 9 : 0))
+    for (let c = 0; c < G * G; c++) m[c] = CELL * (Math.min(1 - (this.trailRef ? 0.3 * (this.trailRef[c] ?? 0) / 255 : 0), this.road.has(c) ? this.roadCost : 1) + (this.blocked.has(c) ? 9 : 0))
     return (this.costs = m)
   }
 
@@ -262,6 +278,41 @@ export class Island {
     return this.cellPos(best)
   }
 
+  /** 山顶的火山口 */
+  crater(): { x: number; z: number; y: number } {
+    let b = 0; for (let i = 1; i < HN * HN; i++) if (this.h[i] > this.h[b]) b = i
+    return { x: (b % HN) - HALF, z: Math.floor(b / HN) - HALF, y: this.h[b] }
+  }
+  private lavaCache: { x: number; z: number }[][] | null = null
+  /** 熔岩会走的沟：从火山口沿最陡的方向往下，直到海边。盖房子避开它就烧不到 */
+  lava(): { x: number; z: number }[][] {
+    if (this.lavaCache) return this.lavaCache
+    const c = this.crater()
+    return (this.lavaCache = [1.35, 2.5].map(a0 => {
+      let a = this.mirror > 0 ? a0 : Math.PI - a0, x = c.x + Math.cos(a) * 1.5, z = c.z + Math.sin(a) * 1.5
+      const out = [{ x, z }]
+      for (let i = 0; i < 70; i++) {
+        let best = a, bv = 1e9
+        for (let k = -4; k <= 4; k++) { const q = a + k * 0.2, v = this.height(x + Math.cos(q) * 2.4, z + Math.sin(q) * 2.4) + Math.abs(k) * 0.05; if (v < bv) { bv = v; best = q } }
+        a = best; x += Math.cos(a) * 1.3; z += Math.sin(a) * 1.3
+        out.push({ x, z })
+        if (this.height(x, z) < -0.3 || this.inPond(x, z, 0) || Math.hypot(x, z) > 74) break
+      }
+      return out
+    }))
+  }
+  /** 旧存档没有矿脉：按同样的规矩补撒几处 */
+  addNodes(h: RngHolder, nodes: ResNode[], type: NodeType, region: RegionId, count: number) {
+    const ri = REGION_IDS.indexOf(region), cells: number[] = [], d = NODES[type]
+    for (let c = 0; c < G * G; c++) if (this.walk[c] && this.region[c] === ri) cells.push(c)
+    let id = nodes.reduce((a, n) => Math.max(a, n.id), 0) + 1
+    for (let t = 0; t < 500 && count > 0 && cells.length; t++) {
+      const p = this.cellPos(cells[Math.floor(rand(h) * cells.length)])
+      if (this.height(p.x, p.z) < 0.7 || this.inPond(p.x, p.z, 2.2) || nodes.some(n => Math.hypot(n.x - p.x, n.z - p.z) < 2.4)) continue
+      nodes.push({ id: id++, type, x: p.x, z: p.z, wx: p.x, wz: p.z, region, max: d.max, regen: d.regen, amt: d.max, dead: 0 }); count--
+    }
+  }
+
   /** 撒资源点。开局调用一次，结果进存档。 */
   scatter(h: RngHolder): ResNode[] {
     const nodes: ResNode[] = []
@@ -279,7 +330,9 @@ export class Island {
     REGION_IDS.forEach((rid, ri) => {
       const want = REGIONS[rid].nodes
       const cells = cellsBy[ri]
-      for (const [type, count] of Object.entries(want) as [NodeType, number][]) {
+      for (const [type, base] of Object.entries(want) as [NodeType, number][]) {
+        // 营地附近保持公平，别处每局丰歉不同
+        const count = rid === 'camp' || type === 'spring' || type === 'boar' || base < 3 ? base : Math.max(2, Math.round(base * (0.72 + rand(h) * 0.6)))
         if (type === 'spring') {
           for (let k = 0; k < count; k++) {
             if (rid === 'camp') { const w = this.cellPos(this.nearestWalk(camp.x - 11 * this.mirror, camp.z - 8)); add('spring', w.x, w.z, rid) }
@@ -308,7 +361,7 @@ export class Island {
           if (type !== 'drift' && campD < 8.5) continue
           if (this.inPond(x, z, 2.2)) continue
           if (type === 'drift' ? y > 0.8 || y < 0.02 : y < (type === 'palm' ? 0.5 : type === 'scrap' ? -0.2 : 0.7)) { if (!(relax && rid === 'mangrove' && y > 0.05)) continue }
-          const gap = type === 'tree' ? 2.3 : type === 'boar' ? 1.8 : type === 'palm' ? 3 : 2.8
+          const gap = type === 'tree' ? 2.3 : type === 'vein' ? 3.2 : type === 'boar' ? 1.8 : type === 'palm' ? 3 : 2.8
           if (!far(x, z, relax ? gap * 0.7 : gap)) continue
           if (type === 'boar' && nodes.some(n => n.type === 'boar' && Math.hypot(n.x - x, n.z - z) < 10)) continue
           if (type === 'palm') { x += (rand(h) - 0.5) * 0.5; z += (rand(h) - 0.5) * 0.5 }

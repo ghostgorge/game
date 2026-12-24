@@ -8,7 +8,8 @@ const JOB: Record<JobId, string[]> = {
   gather: ['这丛果子下周还能再结一轮。', '蕉麻要挑老的砍，搓绳才结实。', '小心，叶子背面有刺。'],
   water: ['每一趟都在算步子。', '水面上有自己的脸，瘦了。', '要是能一次多背点就好了。'],
   wood: ['这棵长得真直。', '听声音，快倒了。', '木头是热的，太阳晒了一天。'],
-  stone: ['敲下去，虎口发麻。', '这块石头像只乌龟。'],
+  stone: ['敲下去，虎口发麻。', '这块石头像只乌龟。', '石头里有红线，是铁。'],
+  make: ['火色正好，别动风门。', '铁水比太阳还亮。', '这个齿轮，咬上了。'],
   salvage: ['这颗螺丝还能用。', '船名只剩后半个字了。'],
   fish: ['别出声，它们在往这边游。', '给它们留点小的。', '浪花里有银光。'],
   hunt: ['脚印是新的。', '风向不对，它们闻得到。'],
@@ -40,9 +41,15 @@ export function thoughtFor(g: Game, p: Person): Line {
   if (w === 'fog') idle.push(['五步外就看不见人了。', 'plain'])
   if (g.stormy) idle.push(['屋顶可千万撑住。', 'bad'])
   if (day <= 3) idle.push(['慢慢来，日子要一天一天过。', 'plain'], ['铜牌上说六十天。六十天。', 'plain'], ['谁带了火柴？', 'plain'])
+  if (g.ashy) idle.push(['灰落在睫毛上，像雪。', 'bad'])
+  if (g.era >= 1) idle.push([['', '有人管这儿叫「村里」了。', '石头路，踩着踏实。', '汽笛一响，就知道该吃饭了。'][g.era], 'good'])
+  if (g.crowd()) idle.push(['转个身都能碰到人。', 'bad'])
+  if (g.tension > 40) idle.push(['有些人说话越来越冲了。', 'bad'])
+  if (s.rival.stance === 'ally') idle.push(['石湾那边的烟，今天也升起来了。', 'good'])
+  if (s.rival.stance === 'foe') idle.push(['晚上得留个人盯着北边。', 'bad'])
   if (day >= 28 && day <= 32) idle.push(['过半了。', 'good'])
-  if (day >= 50) idle.push([`还有 ${60 - day} 天。`, 'plain'], ['第一件事，洗个热水澡。', 'good'])
-  if (day >= 57) idle.push(['你们听，是不是汽笛？', 'good'])
+  if (g.dayInCycle >= 50) idle.push([`还有 ${60 - g.dayInCycle} 天。`, 'plain'], ['第一件事，洗个热水澡。', 'good'])
+  if (g.dayInCycle >= 57) idle.push(['你们听，是不是汽笛？', 'good'])
   if (g.beaconLevel() > 0) idle.push(['有灯亮着，心里踏实。', 'good'])
   if (g.regionOpen('ruins')) idle.push(['那些石像，好像在看海。', 'plain'])
   const mate = g.alive().find(q => q.id !== p.id && q.coma <= 0 && Math.hypot(q.x - p.x, q.z - p.z) < 5)

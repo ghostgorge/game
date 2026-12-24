@@ -74,19 +74,28 @@ test('每个事件的每个选项都能执行，执行后数值仍然有效', ()
       const g = Game.load(snap); g.fx = []
       for (const r of ['wood', 'fiber', 'stone', 'scrap', 'herb', 'water', 'fruit', 'fish'] as const) g.s.stock[r] = 30
       const who = g.alive().slice(0, 2).map(p => p.id)
-      const ctx = { g, who: who.map(w => g.person(w)!), data: {} }
+      const ctx = { g, who: who.map(w => g.person(w)!), data: EVENTS[id].init?.(g) ?? {} }
       const list = EVENTS[id].choices(ctx)
       assert.ok(list.length >= 1 && EVENTS[id].text(ctx).length > 4, id)
       if (i >= list.length) break
-      g.s.event = { id, who, data: {} } as Game['s']['event']
+      g.s.event = { id, who, data: ctx.data } as Game['s']['event']
       if (list[i].need && !list[i].need!()) continue
       const out = g.choose(i)
-      assert.ok(out.length > 0, `${id} 选项 ${i} 没有结果文案`)
+      assert.ok(out.length > 0 || g.s.over, `${id} 选项 ${i} 没有结果文案`)
       assert.equal(g.s.event, null)
       for (const v of Object.values(g.s.stock)) assert.ok(Number.isFinite(v) && v >= 0, `${id}/${i} 库存 ${v}`)
       for (const p of g.s.people) for (const k of ['hp', 'sat', 'hyd', 'eng', 'mor'] as const) assert.ok(p[k] >= 0 && p[k] <= 100, `${id}/${i} ${p.id}.${k}=${p[k]}`)
-      for (let n = 0; n < 60; n++) { g.step(); if (g.s.event) break }
+      for (let n = 0; n < 60 && !g.s.over; n++) { g.step(); if (g.s.strike) g.resolveStrike(); if (g.s.event) break }
     }
+  }
+})
+
+test('一无所有的时候，每个事件也至少有一个选项点得动', () => {
+  const g = make('空手'); until(g, 12); while (g.s.event) g.choose(0)
+  for (const r in g.s.stock) g.s.stock[r as 'wood'] = 0
+  for (const id of Object.keys(EVENTS)) {
+    const who = g.alive().slice(0, 2), data = EVENTS[id].init?.(g) ?? {}
+    assert.ok(EVENTS[id].choices({ g, who, data }).some(c => !c.need || c.need()), id)
   }
 })
 
@@ -124,8 +133,7 @@ test('减半口粮会挨饿，但不会把有存粮的营地直接饿死', () =>
 
 test('手艺树没有环，前置都存在；建筑需要的手艺都学得到', () => {
   for (const t of TECH_IDS) {
-    const seen = new Set<string>(); let c: string | undefined = t
-    while (c) { assert.ok(!seen.has(c), `环 ${t}`); seen.add(c); c = TECHS[c as keyof typeof TECHS].need }
+    for (const n of TECHS[t].need) assert.ok(TECHS[n].col < TECHS[t].col, `${t} 的前置 ${n} 应该在更浅的一列`)
   }
   for (const b of Object.values(BUILDINGS)) if ((b as { tech?: string }).tech) assert.ok(TECH_IDS.includes((b as { tech?: string }).tech as never))
 })
